@@ -76,11 +76,12 @@ async function run() {
   [A, Au, D] = await Promise.all(['app', 'auth', 'database'].map(m => import(`${SDK}firebase-${m}.js`)));
   $('sum').textContent = 'テスト用の利用者を準備中…';
   // p1 = 青木 (1組), p2 = 馬場 (1組), p3 = 千葉 (2組); everyone may enter the scores of their own team (cart)
-  // p1h = 青木さんのホーム画面のアプリ (iPhone gives it storage of its own, so it is another sign-in)
-  const [org, org2, p1, p2, p3, out, p1h] = await Promise.all(['主催者', '主催者2', '青木', '馬場', '千葉', '部外者', '青木（ホーム画面）'].map(user));
+  // p4 = 土井: joins with the 6-digit password (since 2026-12) instead of the old 22-letter players' key
+  const [org, org2, p1, p2, p3, out, p4] = await Promise.all(['主催者', '主催者2', '青木', '馬場', '千葉', '部外者', '土井'].map(user));
   const cid = rid(10), now = Date.now(), exp = now + LIFE, C = `comps/${cid}`;
   const pa = 'pTeam1Aaa', pb = 'pTeam1Bbb', pc = 'pTeam2Ccc';
-  const kP = rid(22), kO = rid(22);
+  const kP = rid(22), kO = rid(22), pin = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  const wrongPin = String((+pin + 1) % 1e6).padStart(6, '0');
   const meta = { name: 'ルール確認テスト', date: '2026-01-01', owner: org.uid, created: now, expires: exp };
   // a score as the app writes it: who wrote it (phone and name) and when
   const score = (u, bp, v = 4, extra) => Object.assign({ v, by: u.uid, bp, t: Date.now() }, extra);
@@ -110,7 +111,7 @@ async function run() {
   await deny('スコアを書く', () => sc(out, pa, 'h01', 'org'));
   await deny('代表を決める', () => D.set(ref(out, `${C}/leads/t1`), pa));
 
-  section('参加者用リンクで参加する');
+  section('参加者用の古い鍵（22文字）で参加する');
   for (const u of [p1, p2, p3]) await allow(`${u.name}さんが参加する`, () => join(u, kP, 'player'));
   await allow('引き継ぎリンクで2台目の主催者が参加する', () => join(org2, kO, 'org'));
   await allow('参加者がコンペ・名簿・代表・スコアを読む', () => Promise.all(['meta', 'roster', 'leads', 'scores', 'course', 'pins', 'taken'].map(p => D.get(ref(p1, `${C}/${p}`)))));
@@ -163,21 +164,33 @@ async function run() {
   await allow('戻った馬場さんは、また青木さんのスコアを書ける', () => sc(p2, pa, 'h07', pb));
   await deny('戻った馬場さんは、もう千葉さんのスコアを書けない', () => sc(p2, pc, 'h07', pb));
 
-  section('ホーム画面のアプリで同じ名前を選び直す（引き継ぎの印）');
-  const mv = rid(22), take = (u, pid, code) => D.update(ref(u, C), Object.assign({ [`taken/${pid}`]: u.uid, [`members/${u.uid}/player`]: pid }, code ? { [`members/${u.uid}/move`]: code } : {}));
-  await allow('ホーム画面のアプリが参加者用リンクで参加する', () => join(p1h, kP, 'player'));
-  await deny('印なしで「青木」を選ぶ', () => take(p1h, pa));
-  await allow('Safariの青木さんが引き継ぎの印を置く', () => D.update(ref(p1, `${C}/members/${p1.uid}`), { move: mv }));
-  await deny('短すぎる印を置く', () => D.update(ref(p2, `${C}/members/${p2.uid}`), { move: 'abc' }));
-  await deny('違う印で「青木」を選ぶ', () => take(p1h, pa, rid(22)));
-  await deny('青木さんの印で「馬場」を選ぶ', () => take(p1h, pb, mv));
-  await deny('参加していない人が青木さんの印で「青木」を選ぶ', () => take(out, pa, mv));
-  await allow('同じ印で「青木」を選び直す', () => take(p1h, pa, mv));
-  await allow('ホーム画面のアプリで青木さんのスコアを書く', () => sc(p1h, pa, 'h05', pa));
-  await deny('Safariの青木さんは、もう書けない', () => sc(p1, pa, 'h05', pa));
-  await deny('ホーム画面のアプリが「馬場」に乗りかえる', () => take(p1h, pb, mv));
-  await allow('Safariの青木さんが同じ印で取り戻す（印を持つ本人どうし）', () => D.update(ref(p1, C), { [`taken/${pa}`]: p1.uid, [`members/${p1.uid}/move`]: mv }));
-  await allow('取り戻した青木さんは、また書ける', () => sc(p1, pa, 'h05', pa));
+  section('6桁のパスワードで参加する');
+  await allow('主催者が6桁のパスワードを作る', () => D.set(ref(org, `${C}/invites/${pin}`), { role: 'player', t: Date.now() }));
+  await deny('主催者用の6桁のパスワードを作る', () => D.set(ref(org, `${C}/invites/${wrongPin}`), { role: 'org', t: Date.now() }));
+  await deny('5桁のパスワードを作る', () => D.set(ref(org, `${C}/invites/12345`), { role: 'player', t: Date.now() }));
+  await deny('参加者がパスワードを作る', () => D.set(ref(p1, `${C}/invites/${wrongPin}`), { role: 'player', t: Date.now() }));
+  await deny('違うパスワードで参加する', () => join(p4, wrongPin, 'player'));
+  await deny('パスワードで主催者になる', () => join(p4, pin, 'org'));
+  await allow('正しいパスワードで参加する', () => join(p4, pin, 'player'));
+  await allow('パスワードで参加した人がコンペを読む', () => Promise.all(['meta', 'roster', 'scores'].map(p => D.get(ref(p4, `${C}/${p}`)))));
+  await deny('パスワードで参加した人が、選ばれている「青木」を選ぶ', () => pick(p4, pa));
+  await allow('主催者が名簿に「土井」を足す', () => D.set(ref(org, `${C}/roster/pTeam2Ddd`), { name: '土井', team: 2 }));
+  await allow('パスワードで参加した人が「土井」を選ぶ', () => pick(p4, 'pTeam2Ddd'));
+  await allow('土井さんが同じ2組の千葉さんのスコアを書く', () => sc(p4, pc, 'h05', 'pTeam2Ddd'));
+  await deny('土井さんが1組の青木さんのスコアを書く', () => sc(p4, pa, 'h05', 'pTeam2Ddd'));
+
+  section('開催中のコンペの一覧（今日と明日だけ）');
+  const t0 = Date.now(), O = `open/${cid}`, ent = { name: 'ルール確認テスト', date: '2026-01-01', day: t0 };
+  const listQ = (u, a, b) => D.get(D.query(ref(u, 'open'), D.orderByChild('day'), D.startAt(a), D.endAt(b)));
+  await deny('参加者が一覧に載せる', () => D.set(ref(p1, O), ent));
+  await deny('部外者が一覧に載せる', () => D.set(ref(out, O), ent));
+  await allow('主催者が一覧に載せる', () => D.set(ref(org, O), ent));
+  await deny('一覧に余計な項目を入れる', () => D.set(ref(org, O), Object.assign({ pin }, ent)));
+  await allow('部外者が今日・明日の一覧を読む', () => listQ(out, t0 - 864e5 + 60000, t0 + 864e5).then(v => { if (!v.child(cid).exists()) throw new Error('一覧にテストのコンペがない'); }));
+  await deny('部外者が一覧を全部読む', () => D.get(ref(out, 'open')));
+  await deny('部外者が10日前からの一覧を読む', () => listQ(out, t0 - 10 * 864e5, t0 + 864e5));
+  await deny('部外者が10日先までの一覧を読む', () => listQ(out, t0 - 864e5 + 60000, t0 + 10 * 864e5));
+  await deny('部外者が期限前に一覧から消す', () => D.remove(ref(out, O)));
 
   section('主催者');
   await allow('誰のスコアでも書ける', () => sc(org, pc, 'h08', 'org', 6));
@@ -208,8 +221,10 @@ async function run() {
   await deny('同じ組の人のスコアを書く', () => sc(p2, pa, 'h10', pb));
   await deny('参加者が自分のスコアを書く', () => sc(p3, pc, 'h11', pc));
   await deny('新しい人がリンクで参加する', () => join(out, kP, 'player'));
+  await deny('新しい人がパスワードで参加する', () => join(out, pin, 'player'));
+  await deny('主催者が一覧の名前を書きかえる', () => D.set(ref(org, `open/${cid}/name`), '改名'));
   await allow('参加者はまだ結果を読める', () => D.get(ref(p3, `${C}/scores`)));
-  await allow('誰でも期限切れのコンペを片付けられる', () => D.update(ref(out, ''), { [C]: null, [`expiry/${cid}`]: null }));
+  await allow('誰でも期限切れのコンペを片付けられる（一覧からも消す）', () => D.update(ref(out, ''), { [C]: null, [`expiry/${cid}`]: null, [`open/${cid}`]: null }));
 }
 
 async function cleanup() {
