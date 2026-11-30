@@ -1,10 +1,11 @@
 /* golf3d — compui: competition screens inside settings
-   create · overview (everyone) · organizer: names, teams and leads, links (LINE / copy / QR) · choosing your name
+   joining (today's and tomorrow's list → 6-digit password) · create · overview (everyone) · organizer: names, teams,
+   the app link + password and the organizer's link (LINE / copy / QR) · choosing your name
    Plain scripts loaded in order from index.html (no build step); they share top-level names. */
 "use strict";
 
-Object.assign(M_TITLE, { mCompNew: 'コンペを作る', mComp: 'コンペ', mRoster: '参加者と組', mLinks: 'リンクを送る', mPick: '名前を選ぶ' });
-Object.assign(M_RENDER, { mCompNew: () => renderCompNew(), mComp: () => renderComp(), mRoster: () => renderRoster(), mLinks: () => renderLinks(), mPick: () => comp && renderPick() });
+Object.assign(M_TITLE, { mJoin: 'コンペに参加する', mPin: 'パスワード', mCompNew: 'コンペを作る', mComp: 'コンペ', mRoster: '参加者と組', mLinks: '参加者に知らせる', mPick: '名前を選ぶ' });
+Object.assign(M_RENDER, { mJoin: () => renderJoin(), mCompNew: () => renderCompNew(), mComp: () => renderComp(), mRoster: () => renderRoster(), mLinks: () => renderLinks(), mPick: () => comp && renderPick() });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const compEnded = () => comp && comp.meta && comp.meta.expires < Date.now();
 const fmtDay = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
@@ -13,12 +14,15 @@ const offlineMsg = '接続できませんでした。電波のある所でもう
 // the 「コンペ」 row on the main settings list
 function renderCompRow() {
   const t = $('cpRowT'); t.textContent = '';
-  if (!comp) { t.append('コンペを作る', el('small', '', '参加者にリンクを送って、全員のスコアを集めます')); $('cpRowV').textContent = ''; return; }
+  if (!comp) { t.append('コンペ', el('small', '', '参加する（パスワード）・作る')); $('cpRowV').textContent = ''; return; }
   t.append((comp.meta && comp.meta.name) || 'コンペ', el('small', '', comp.meta && comp.meta.date ? comp.meta.date.replace(/-/g, '/') : ''));
   $('cpRowV').textContent = roleLabel();
 }
 $('goComp').onclick = () => {
   if (comp) { renderComp(); mShow('mComp'); return; }
+  renderJoin(true); mShow('mJoin');
+};
+$('joinNew').onclick = () => {
   renderCompNew();
   if (!$('cpName').value && S.course.name && S.course.name !== UNNAMED) $('cpName').value = `${S.course.name}コンペ`.slice(0, 40);  // else the placeholder (例：秋の月例会)
   $('cpDate').value = $('cpDate').value || today();
@@ -58,6 +62,85 @@ async function compCreateRun() {
   $('cpCreate').disabled = false;
 };
 
+/* joining: today's and tomorrow's competitions (the rules show no others), then the password from the organizer */
+let joinList = null, joinErr = false, joinPick = null;  // the list as last read (null: reading)
+async function renderJoin(again) {
+  const box = $('joinList'); box.textContent = '';
+  if (again || (!joinList && !joinErr)) {
+    joinList = null; joinErr = false; box.appendChild(el('p', 'grp-f', '読み込み中…'));
+    try { joinList = await compListOpen(); } catch (e) { joinErr = true; }
+    if ($('mJoin').hidden) return;
+    box.textContent = '';
+  }
+  if (joinErr) {
+    box.appendChild(el('p', 'grp-f err', offlineMsg));
+    const g = el('div', 'grp'), b = el('button', 'mrow center', 'もう一度読み込む'); b.onclick = () => renderJoin(true);
+    g.appendChild(b); box.appendChild(g); return;
+  }
+  const g = el('div', 'grp'), t0 = today();
+  (joinList || []).forEach(x => {
+    const b = el('button', 'mrow'), tx = el('span', 'mtx', x.name);
+    tx.appendChild(el('small', '', `${x.date === t0 ? '今日' : '明日'}（${x.date.replace(/-/g, '/')}）`));
+    b.append(tx, el('span', 'mval', comp && comp.cid === x.cid ? '参加中' : ''), el('span', 'chev', '›'));
+    b.onclick = () => { if (comp && comp.cid === x.cid) { renderComp(); mShow('mComp', true); return; } joinPick = x; renderPin(); mShow('mPin'); };
+    g.appendChild(b);
+  });
+  if (!(joinList || []).length) g.appendChild(el('div', 'mrow', '今日・明日のコンペはありません'));
+  const re = el('button', 'mrow center', '一覧を読み込み直す'); re.onclick = () => renderJoin(true);
+  g.appendChild(re);
+  box.appendChild(g);
+}
+function renderPin() {
+  if (!joinPick) return;
+  $('pinTitle').textContent = joinPick.name;
+  $('pinDate').textContent = joinPick.date.replace(/-/g, '/');
+  $('pinIn').value = ''; $('pinErr').hidden = true;
+  setTimeout(() => $('pinIn').focus(), 300);
+}
+// full-width digits (Japanese keyboards) count as digits; anything else is dropped
+$('pinIn').oninput = () => { $('pinIn').value = $('pinIn').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '').slice(0, 6); $('pinErr').hidden = true; };
+$('pinGo').onclick = () => {
+  const pin = $('pinIn').value, x = joinPick;
+  if (!x) return;
+  if (!/^[0-9]{6}$/.test(pin)) { $('pinErr').textContent = '6桁の数字を入れてください'; $('pinErr').hidden = false; $('pinIn').focus(); return; }
+  const go = async () => {
+    $('pinGo').disabled = true;
+    try {
+      await compJoin(x.cid, pin, 'player');
+      renderMenu(); renderPick(); mShow('mPick', true);
+      toast('コンペに参加しました。名簿から自分の名前を選んでください');
+    } catch (e) {
+      $('pinErr').textContent = denied(e) ? 'パスワードが違います（主催者に確かめてください）' : offlineMsg; $('pinErr').hidden = false;
+    }
+    $('pinGo').disabled = false;
+  };
+  if (comp) ask('別のコンペに参加しますか？', `今のコンペ「${(comp.meta && comp.meta.name) || ''}」からは抜けます`, '参加する', () => { compLeave(); go(); }, { go: true });
+  else go();
+};
+$('pinIn').onkeydown = e => { if (e.key === 'Enter') $('pinGo').click(); };
+// opened from the app link the organizer sent (js/roster.js wantJoin): LINE → Safari → home screen → the list.
+// Called from js/main.js, once js/offline.js (the add-to-home card) is ready.
+function joinStart() {
+  if (!wantJoin || comp) return;
+  $('onboard').hidden = true;  // the course comes from the organizer
+  const br = a2.iOS ? 'Safari' : 'ブラウザ';
+  if (a2.inApp) {
+    ask(`${br}で開いてください`, `ここ（${/ Line\//.test(navigator.userAgent) ? 'LINE' : 'アプリ'}の中の画面）で参加すると、あとで${br}やホーム画面から開いたときに別の人になってしまいます。\n右上（または右下）の「…」から「${br}で開く」を選んでください`,
+      'このまま使う', joinList0, { go: true });
+    return;
+  }
+  if (a2.iOS && !a2.app) { a2Show(true); return; }  // add to the home screen first; 「このままSafariで使う」 goes on
+  joinList0();
+}
+// the list on start: the settings sheet when there is a competition today or tomorrow, else a short note
+async function joinList0() {
+  let list; try { list = await compListOpen(); } catch (e) { toast(offlineMsg); return; }
+  if (comp) return;
+  joinList = list; joinErr = false;
+  if (!list.length) { toast('今日・明日のコンペはありません（設定の「コンペ」からも探せます）', 4000); return; }
+  openSheet('menu'); renderMenu(); mShow('mMain'); renderJoin(); mShow('mJoin');
+}
+
 /* overview: everyone sees it; the organizer also gets the settings below it */
 function renderComp() {
   if (!comp) return;
@@ -78,7 +161,7 @@ function renderComp() {
   if (comp.meta && comp.meta.created) $('cpDateE').max = compLastDate(comp.meta.created);
   $('cpLeave').textContent = 'このコンペから抜ける';
   $('cpLeaveNote').textContent = 'このスマホをコンペから外します。コンペ自体と、ほかの人のスコアは消えません。' +
-    (comp.role === 'org' ? '主催者に戻るには「主催者用リンク」が必要です。' : 'もう一度リンクを開けば、また参加できます。');
+    (comp.role === 'org' ? '主催者に戻るには「主催者用リンク」が必要です。' : '「コンペ」から選んでパスワードを入れれば、また参加できます（コンペの日とその前日だけ一覧に出ます）。');
 }
 // a later date also keeps the competition open longer (until 3 days after it); the cleanup index moves with it
 const setMeta = patch => {
@@ -88,6 +171,7 @@ const setMeta = patch => {
   comp.meta = meta; saveComp(); renderComp();
   fb().then(f => longer ? f.D.update(f.D.ref(f.db), { [`comps/${cid}/meta`]: meta, [`expiry/${cid}`]: meta.expires }) : f.D.set(f.D.ref(f.db, cp('meta')), meta))
     .catch(() => toast(offlineMsg));
+  compSyncOpen();  // the list players choose from shows the new name / date
 };
 $('cpNameE').onchange = () => { const v = $('cpNameE').value.trim(); if (v) setMeta({ name: v.slice(0, 40) }); };
 $('cpDateE').onchange = () => { if ($('cpDateE').value) setMeta({ date: $('cpDateE').value }); };
@@ -95,11 +179,11 @@ $('cpDateE').onchange = () => { if ($('cpDateE').value) setMeta({ date: $('cpDat
 $('cpAgain').onclick = () => {
   const old = comp, m = old.meta || {}, n = Object.keys(old.roster || {}).length;
   const date = m.date && m.date >= today() ? m.date : today();
-  ask('同じ名簿でコンペを作り直しますか？', `コンペ名：${m.name || 'コンペ'}\n日付：${date.replace(/-/g, '/')}\nコース・参加者${n}人・組分けをそのまま使います。スコアは引き継ぎません。参加者には新しいリンクを送り直してください`, '作り直す', async () => {
+  ask('同じ名簿でコンペを作り直しますか？', `コンペ名：${m.name || 'コンペ'}\n日付：${date.replace(/-/g, '/')}\nコース・参加者${n}人・組分けをそのまま使います。スコアは引き継ぎません。パスワードは新しくなるので、参加者に伝え直してください`, '作り直す', async () => {
     toast('作成中…');
     try {
       await compCreate((m.name || 'コンペ').slice(0, 40), date, { roster: old.roster, leads: old.leads, course: old.course });
-      renderMenu(); renderComp(); toast('作り直しました。「リンクを送る」から参加者にリンクを送ってください');
+      renderMenu(); renderComp(); toast('作り直しました。「参加者に知らせる」から新しいパスワードを伝えてください');
     } catch (e) { toast(offlineMsg); }
   }, { go: true });
 };
@@ -108,7 +192,7 @@ $('cpRoster').onclick = () => { renderRoster(); mShow('mRoster'); };
 $('cpLinks').onclick = () => { renderLinks(); mShow('mLinks'); };
 $('cpMyName').onclick = () => { renderPick(); mShow('mPick'); };  // the organizer may also play under a roster name
 $('cpLeave').onclick = () => ask(`「${(comp.meta && comp.meta.name) || 'コンペ'}」から抜けますか？`,
-  comp.role === 'org' ? '主催者が抜けると、このスマホではコンペを管理できなくなります（主催者用リンクを開けば戻れます）' : 'もう一度リンクを開けば、また参加できます',
+  comp.role === 'org' ? '主催者が抜けると、このスマホではコンペを管理できなくなります（主催者用リンクを開けば戻れます）' : '「コンペ」から選んでパスワードを入れれば、また参加できます',
   '抜ける', () => { compLeave(); mShow('mMain'); renderMenu(); toast('コンペから抜けました'); });
 
 /* organizer: names and teams (changes reach everyone at once, also mid-round); everyone in a team may enter that team's scores */
@@ -178,26 +262,37 @@ let qrP = null;
 const loadQr = () => qrP || (qrP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = QR_LIB; s.onload = ok; s.onerror = () => { qrP = null; no(); }; document.head.appendChild(s); }));
 function renderLinks() {
   const box = $('linkList'); box.textContent = '';
-  [{ head: '参加者に送る', label: '参加者用リンク', role: 'player', note: '参加者全員に、この同じリンクを送ります。開いた人は名簿から自分の名前を選びます' },
-   { head: '主催者を交代する・手伝ってもらう', label: '主催者用リンク', role: 'org', note: '渡した相手が主催者になり、名簿・コース・全員のスコアを変えられます。参加者には送らないでください。自分のスマホを替えるときや、主催者を手伝ってもらうときだけ使います' }].forEach(it => {
-    const t = el('div', 'grp-t' + (it.role === 'org' ? ' lorg' : ''), it.head);
-    if (it.role === 'org') t.prepend(el('span', 'danger-tag', '注意'));
-    box.appendChild(t);
-    const g = el('div', 'grp' + (it.role === 'org' ? ' lorg' : '')), row = el('div', 'mrow lbtns');
-    const mk = (txt, fn) => { const b = el('button', '', txt); b.onclick = () => {
-      const go = async () => { let url; try { url = linkFor(await ensureInvite(it.role), it.role); } catch (e) { toast(offlineMsg); return; } fn(url); };
-      if (it.role === 'org') ask('主催者用リンクを出しますか？', '渡した相手が主催者になります（名簿・コース・全員のスコアを変えられます）。参加者に送るのは「参加者用リンク」です', '主催者用を出す', go);
-      else go();
-    }; return b; };
-    row.append(
-      mk('LINEで送る', async url => { try { if (navigator.share) { await navigator.share({ title: comp.meta.name, text: `${comp.meta.name}（${it.label}）`, url }); return; } } catch (e) { if (e.name === 'AbortError') return; } copyText(url); }),
-      mk('コピー', url => copyText(url)),
-      mk('QRコード', url => showQr(it.label, url)));
-    g.append(row, el('p', 'lnote', it.note));
-    box.appendChild(g);
-  });
+  // players: the app link + the 6-digit password (they choose the competition in the app and type it)
+  box.appendChild(el('div', 'grp-t', '参加者に知らせる'));
+  const g = el('div', 'grp'), prow = el('div', 'mrow'), pv = el('span', 'mval pinv', '…');
+  prow.append(el('span', 'mtx', 'パスワード'), pv);
+  const brow = el('div', 'mrow lbtns');
+  const pinP = ensureInvite('player').then(k => { pv.textContent = k; return k; }, e => { pv.textContent = '読み込めません'; throw e; });
+  pinP.catch(() => {});
+  const msg = pin => `${comp.meta.name}（${(comp.meta.date || '').replace(/-/g, '/')}）\nパスワード：${pin}\n\n${appLink()}\n\nリンクを開く →「ホーム画面に追加」→ ホーム画面のアイコンから開く → コンペを選んでパスワードを入れる → 自分の名前を選ぶ`;
+  const mk = (txt, fn) => { const b = el('button', '', txt); b.onclick = async () => { let pin; try { pin = await pinP; } catch (e) { toast(offlineMsg); return; } fn(pin); }; return b; };
+  brow.append(
+    mk('LINEで送る', async pin => { try { if (navigator.share) { await navigator.share({ text: msg(pin) }); return; } } catch (e) { if (e.name === 'AbortError') return; } copyText(msg(pin), '案内文をコピーしました'); }),
+    mk('コピー', pin => copyText(msg(pin), '案内文をコピーしました')),
+    mk('QRコード', pin => showQr(`アプリのリンク（パスワード ${pin}）`, appLink())));
+  g.append(prow, brow, el('p', 'lnote', '参加者全員に、アプリのリンクとこのパスワードを送ります。参加者はアプリでこのコンペを選び（コンペの日とその前日だけ一覧に出ます）、パスワードを入れて、名簿から自分の名前を選びます'));
+  box.appendChild(g);
+  // the organizer's link: hands that role to another phone
+  const t = el('div', 'grp-t lorg', '主催者を交代する・手伝ってもらう');
+  t.prepend(el('span', 'danger-tag', '注意'));
+  box.appendChild(t);
+  const og = el('div', 'grp lorg'), row = el('div', 'mrow lbtns');
+  const mo = (txt, fn) => { const b = el('button', '', txt); b.onclick = () => ask('主催者用リンクを出しますか？', '渡した相手が主催者になります（名簿・コース・全員のスコアを変えられます）。参加者に知らせるのは上のリンクとパスワードです', '主催者用を出す', async () => {
+    let url; try { url = linkFor(await ensureInvite('org'), 'org'); } catch (e) { toast(offlineMsg); return; } fn(url);
+  }); return b; };
+  row.append(
+    mo('LINEで送る', async url => { try { if (navigator.share) { await navigator.share({ title: comp.meta.name, text: `${comp.meta.name}（主催者用リンク）`, url }); return; } } catch (e) { if (e.name === 'AbortError') return; } copyText(url); }),
+    mo('コピー', url => copyText(url)),
+    mo('QRコード', url => showQr('主催者用リンク', url)));
+  og.append(row, el('p', 'lnote', '渡した相手が主催者になり、名簿・コース・全員のスコアを変えられます。参加者には送らないでください。自分のスマホを替えるときや、主催者を手伝ってもらうときだけ使います'));
+  box.appendChild(og);
 }
-async function copyText(s) { try { await navigator.clipboard.writeText(s); toast('リンクをコピーしました'); } catch (e) { toast(s); } }
+async function copyText(s, done = 'リンクをコピーしました') { try { await navigator.clipboard.writeText(s); toast(done); } catch (e) { toast(s); } }
 async function showQr(label, url) {
   try { await loadQr(); } catch (e) { toast(offlineMsg); return; }
   const q = qrcode(0, 'M'); q.addData(url); q.make();
@@ -215,12 +310,11 @@ function renderPick() {
     const g = el('div', 'grp');
     rosterList().filter(r => r.team === t).forEach(r => {
       const mine = r.id === comp.player, other = taken[r.id] && taken[r.id] !== comp.uid;
-      const moved = other && comp.moveFrom && taken[r.id] === comp.moveFrom.u;  // chosen in Safari on this iPhone (js/roster.js)
-      const b = el('button', 'mrow'); b.disabled = (other && !moved) || !!comp.player;
-      b.append(el('span', 'mtx', r.name), el('span', 'mval', mine ? 'あなた' : moved ? 'Safariで選んだ名前' : other ? '選択済み' : ''));
+      const b = el('button', 'mrow'); b.disabled = other || !!comp.player;
+      b.append(el('span', 'mtx', r.name), el('span', 'mval', mine ? 'あなた' : other ? '選択済み' : ''));
       b.onclick = async () => {
         try {
-          await compPick(r.id, moved ? comp.moveFrom.code : undefined); delete comp.moveFrom; saveComp(); refresh();
+          await compPick(r.id); refresh();
           toast(`「${r.name}」で参加しました（同じ${+r.team || 1}組の人のスコアも入力できます）`);
           if (comp.role === 'org') $('mBack').click(); else $('menu').hidden = true;  // the organizer came from the competition screen
         }
@@ -231,8 +325,8 @@ function renderPick() {
     box.appendChild(g);
   });
   if (!rosterList().length) box.appendChild(el('p', 'grp-f', '主催者がまだ名簿を作っていません。少し待ってから開き直してください。'));
-  // e.g. chosen earlier inside LINE, whose storage the browser does not share: only the organizer can free it
-  else if (!comp.player && comp.role !== 'org') box.appendChild(el('p', 'grp-f', '自分の名前が「選択済み」で選べないとき（LINEの中など、別の画面で選んだときなど）は、主催者に「参加中・解除」を押してもらってから選び直してください。'));
+  // e.g. chosen earlier in Safari or inside LINE, whose storage the home-screen app does not share: only the organizer can free it
+  else if (!comp.player && comp.role !== 'org') box.appendChild(el('p', 'grp-f', '自分の名前が「選択済み」で選べないとき（Safariなど、別の画面で選んだときなど）は、主催者に「参加中・解除」を押してもらってから選び直してください。'));
 }
 function openPick() { openSheet('menu'); renderMenu(); renderPick(); mShow('mMain'); mShow('mPick'); }
 

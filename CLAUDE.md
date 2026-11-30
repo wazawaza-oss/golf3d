@@ -42,15 +42,15 @@ The user is a Japanese speaker new to Git: answer in plain Japanese, say what wa
 | `js/score.js` | score page, −/＋ stepper, bottom dock, solo participants sheet; `scoreMark` = ◯ birdie / □ bogey marks on score cells | score entry, dock |
 | `js/rank.js` | ranking page, everyone's scoreboard (editable cells), JPEG scorecard | ranking, scoreboard, image |
 | `js/pages.js` | swipe ranking ← map → score, `goPage` | page swipe |
-| `js/share.js` | Firebase: config, `fb()`, competition copy `comp`, score outbox/sync, create/join/connect, `linkUsed` | sync, offline sending |
-| `js/roster.js` | roster/teams, invites + links (player/org links carry `openExternalBrowser=1` so LINE opens Safari/Chrome; iPhone Safari players keep `u`/`mv` (carry-over code, also at `members/<uid>/move`) in the address via `keepHomeLink`, so the home-screen app — own storage, new uid; manifest has no `start_url` on purpose — can re-take the same name (rules check the code); inside an in-app browser the link stays in the address and a notice asks to open the browser), `roleKind`/`roleLabel` (org / player; the team lead role was dropped 2026-11), role notice, opening a link | teams, links, roles |
+| `js/share.js` | Firebase: config, `fb()`, competition copy `comp`, score outbox/sync, create/join/connect, `pin6` (players' 6-digit password), `compSyncOpen` / `compListOpen` (the public `open/` list, today + tomorrow only), `linkUsed` | sync, offline sending |
+| `js/roster.js` | roster/teams, `ensureInvite` (players: 6-digit password; organizer: 22-letter key for the organizer's link), `appLink` (what players get: `?join=1&openExternalBrowser=1`, LINE opens Safari/Chrome; iPhone Safari keeps `?join=1` in the address so the home-screen app added from there opens with it — manifest has no `start_url` on purpose), opening a link (`wantJoin`; old players' links `r=player` no longer join, they lead to the list; the organizer's link still joins), `roleKind`/`roleLabel`, role notice | teams, password, links, roles |
 | `js/roles.js` | `canEdit` (organizer: all; a player with a chosen name: everyone in the same team = cart), `me()`, dock switching (`dockMany`), `applyRoles` (`data-show`), online/offline notice `netNotice` (competitions; the role badge was dropped 2026-11-27) | who may edit what (screen side) |
-| `js/compui.js` | competition screens: create, overview, roster editor, links (LINE/copy/QR), name pick | competition screens |
-| `js/offline.js` | save map tiles to the phone, service-worker registration, Safari add-to-home hint | offline save |
+| `js/compui.js` | competition screens: joining (`mJoin` list of today's/tomorrow's → `mPin` password → `mPick`), `joinStart` (from the app link: LINE → "open in Safari" → add-to-home card in join mode → list; called by main.js), create, overview, roster editor, 参加者に知らせる (app link + password, organizer's link; LINE/copy/QR), name pick | competition screens |
+| `js/offline.js` | save map tiles to the phone, service-worker registration, Safari add-to-home hint (`a2Show(true)`: join mode, 「このままSafariで使う」 goes on to the list) | offline save |
 | `js/main.js` | start-up (GPS resume, first refresh) | start-up |
 | `sw.js` | service worker: app files cache `golf3d-app-<VERSION>` | every push (VERSION), new files |
 | `firebase-rules.json` | database rules (the real permission check) | permissions |
-| `tests/rules.html` | live allow/deny test of the rules (~80 checks, ~2 min) | after rule changes |
+| `tests/rules.html` | live allow/deny test of the rules (~100 checks, ~2 min) | after rule changes |
 | `tests/course.html` | course conversion, tee estimates, checks, score card import with dummy data (no network, fake localStorage) | course model, cardjson.js |
 | `tests/round.html` | simulated phones for a live round test: `window.sim` (phone / join / pick / score / offline / board), each its own anonymous user, writing as share.js does | competition flow, sending scores |
 | `FIREBASE.md` | Japanese guide for the user (console, rules, test page) | Firebase how-to |
@@ -67,7 +67,7 @@ localStorage (per browser; Safari and the home-screen app are separate):
 | `golf3d.score` | solo: `{players:[{id,name}], strokes:{id:[18]}}` |
 | `golf3d.offline` | `{sig, at}` of the course whose tiles were saved |
 | `golf3d.comp` | this phone's copy of the competition (+ `outbox` of unsent scores) |
-| `golf3d.linkUsed` | link keys already used by the home-screen app (it reopens at the address it was added from) |
+| `golf3d.linkUsed` | organizer's-link keys already used by the home-screen app (it reopens at the address it was added from) |
 | `golf3d.a2hsClosed` | time the add-to-home card was closed (shown again after 20 h; older versions saved `true`) |
 | `golf3d.courses` | courses used on this phone, last used first: `[{name, at, course}]` (one per name, max 30; only courses with a placed hole). Updated by every `saveCourse()`; shown on 別のコースに切り替え |
 
@@ -76,13 +76,14 @@ Caches: `golf3d-tiles-v1` (map tiles, never cleared by updates), `golf3d-app-<VE
 Firebase Realtime Database (project golfscoreAPP / golfscoreapp-f2d31, anonymous sign-in):
 ```
 expiry/{cid}            expires (cleanup index; any app deletes past ones)
+open/{cid}              {name, date, day}  list players choose from; day = local midnight of date; readable only by a query on day within ±25 h (today + tomorrow); org writes, anyone deletes once expired
 comps/{cid}/meta        {name, date, owner, created, expires}         org writes
            /course      {club, nines:[{name, holes:[{par, tee, green}]}×2]}   org writes
            /roster/{pid} {name, team}                                   org writes
            /leads/t{n}  old team leads (before 2026-11), no longer written or read for permissions   org writes
            /pins/hNN    [lng, lat]                                      org writes
-           /invites/{key} {role: player|org, t}                         org only
-           /members/{uid} {role: player|org, key, player?, t}
+           /invites/{key} {role: player|org, t}  players: key = 6-digit password (older comps also a 22-letter one); org: 22 letters   org only
+           /members/{uid} {role: player|org, key, player?, t}  (move: old carry-over code 2026-11-28..12-01, unused)
            /taken/{pid} uid that picked the name
            /scores/{pid}/hNN {v, by, bp, t, fix?}   org: all · player (name chosen): everyone in the same team
 ```

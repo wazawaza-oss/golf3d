@@ -90,8 +90,23 @@ function a2Steps() {
       ? `<li>${a2.chrome ? 'アドレスバーの右の' : '画面の下（または上）の'} ${A2_SHARE} を押す</li><li>「ホーム画面に追加」を選ぶ（見えないときは下にスクロール）</li><li>右上の「追加」を押す</li>`
       : '<li>ブラウザのメニュー（右上の「︙」や、右下の「≡」など）を押す</li><li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li>';
 }
-function a2Show() { a2Steps(); $('a2hs').hidden = false; }
-$('a2hsClose').onclick = () => { $('a2hs').hidden = true; saveJSON('golf3d.a2hsClosed', Date.now()); };
+// join: opened in iPhone Safari from the players' app link (js/compui.js joinStart): the competition is joined in the
+// home-screen app (its storage is not Safari's), so the card says so and 「このままSafariで使う」 goes on to the list
+let a2Join = false;
+const A2_WHY = $('a2hs').querySelector('.a2why').innerHTML;
+function a2Show(join) {
+  a2Join = !!join; a2Steps();
+  $('a2hs').querySelector('.a2why').innerHTML = join
+    ? '<li>コンペには、ホーム画面に追加したアプリから参加します</li><li>追加したら、ホーム画面のアイコンから開いてください（コンペを選んで、パスワードを入れます）</li><li>ここ（Safari）で参加すると、ホーム画面のアプリでは別の人になります</li>'
+    : A2_WHY;
+  $('a2hsClose').textContent = join ? 'このままSafariで使う' : 'あとで';
+  $('a2hs').hidden = false;
+}
+$('a2hsClose').onclick = () => {
+  $('a2hs').hidden = true;
+  if (a2Join) { a2Join = false; joinList0(); return; }
+  saveJSON('golf3d.a2hsClosed', Date.now());
+};
 $('a2hsInstall').onclick = async () => {
   if (!a2Prompt) return;
   a2Prompt.prompt();
@@ -103,7 +118,7 @@ addEventListener('appinstalled', () => { $('a2hs').hidden = true; });
 // not on the very first visit (golf3d.prefs.seen = time of the first one), nor while the course registration card is up
 const firstVisit = !S.prefs.seen;
 if (firstVisit) { S.prefs.seen = Date.now(); savePrefs(); }
-if (a2.on && !firstVisit && !obDue()) {
+if (a2.on && !firstVisit && !obDue() && !wantJoin) {
   const closed = loadJSON('golf3d.a2hsClosed');  // older versions saved true: show it again
   if (typeof closed !== 'number' || Date.now() - closed > 20 * 3600e3) a2Show();
 }

@@ -8,13 +8,17 @@
      leads/t{team}   old (before 2026-11): a team's lead; no longer written or used    members read · organizer writes
      pins/{hNN}      [lng, lat]  pins handed out by the organizer
      invites/{key}   { role: player | org }                            organizer only (others never see keys)
+                     players: the key is the competition's 6-digit password (older competitions also have a 22-letter one)
      members/{uid}   { role: player | org, key, player?, t }           the phone itself and the organizer
      taken/{pid}     uid of the phone that chose that name
      scores/{pid}/{hNN}  { v, by, bp, t, fix? }   written by the organizer, or by anyone whose chosen name is in the same team; newest write wins; who (phone, name) and when are kept;
                      fix: someone else changed a value already there (shown as a small mark)
    expiry/{cid}      expires; any app may delete competitions past it
-   Links carry ?c=<cid>&k=<invite key>&r=player|org; everyone joins as a player and picks their name; the organizer's
-   roster decides teams. The database rules check the key and the roster, so editing a link gains nothing.
+   open/{cid}        { name, date, day }  the list players choose from (day = local midnight of the date); the rules let
+                     anyone read only today's and tomorrow's (a query on day); written by the organizer's app
+   Players choose the competition from that list and type its 6-digit password (since 2026-12; before, a link carried
+   the key), then pick their name; the organizer's roster decides teams. The organizer's link (?c=<cid>&k=<key>&r=org)
+   still hands that role to another phone. The database rules check the key and the roster.
    Nothing here loads until a competition is created or joined: solo and offline use never need Firebase. */
 "use strict";
 
@@ -40,10 +44,13 @@ const ROLE_NAME = { org: '主催者', player: '参加者' };  // what a link mak
 const B62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => B62[b % 62]).join('');
 const hk = i => 'h' + String(i + 1).padStart(2, '0');  // hole index 0..17 → 'h01'..'h18' (plain 1..18 keys would become an array)
+// the players' password: 6 digits, evenly drawn (4294000000 is a multiple of a million)
+function pin6() { const a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= 4294000000); return String(a[0] % 1e6).padStart(6, '0'); }
+const dayOf = date => new Date(date + 'T00:00:00').getTime();  // local midnight of 'YYYY-MM-DD'
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
 let fbP = null;
-// the home-screen app opens at the address it was added from every time, so a link there counts once (js/roster.js);
-// leaving the competition in that app is not undone at the next launch
+// the home-screen app opens at the address it was added from every time, so an organizer's link there counts once
+// (js/roster.js); leaving the competition in that app is not undone at the next launch
 const linkUsed = () => { const a = loadJSON('golf3d.linkUsed'); return Array.isArray(a) ? a : []; };
 function fb() {
   return fbP || (fbP = (async () => {
@@ -229,7 +236,7 @@ async function compConnect() {
     on('scores', v => { comp.scores = v || {}; overlayOutbox(); }),
     on(`members/${comp.uid}`, v => { if (v && ROLE_NAME[v.role]) { comp.role = v.role; comp.player = v.player || null; } })
   ];
-  if (comp.role === 'org') offs.push(on('invites', v => { comp.invites = v || {}; }));
+  if (comp.role === 'org') { offs.push(on('invites', v => { comp.invites = v || {}; })); compSyncOpen(); }
   offs.push(D.onValue(D.ref(f.db, '.info/connected'), s => { compLive = !!s.val(); if (compLive) compSend(); compRefresh(); }));
   compOff = () => { offs.forEach(u => u()); compOff = null; compLive = false; };
   pruneExpired(f);
@@ -238,9 +245,23 @@ async function compConnect() {
 async function pruneExpired(f) {
   try {
     const all = (await withTimeout(f.D.get(f.D.ref(f.db, 'expiry')), 10000)).val() || {}, now = Date.now(), u = {};
-    Object.entries(all).forEach(([id, t]) => { if (t < now) { u[`comps/${id}`] = null; u[`expiry/${id}`] = null; } });
+    Object.entries(all).forEach(([id, t]) => { if (t < now) { u[`comps/${id}`] = null; u[`expiry/${id}`] = null; u[`open/${id}`] = null; } });
     if (Object.keys(u).length) await f.D.update(f.D.ref(f.db), u);
   } catch (e) {}
+}
+// the organizer's app keeps the competition in the list players choose from (also for competitions made before it existed)
+async function compSyncOpen() {
+  if (!comp || comp.role !== 'org' || !comp.meta || !(comp.meta.expires > Date.now()) || !/^\d{4}-\d{2}-\d{2}$/.test(comp.meta.date || '')) return;
+  const m = comp.meta;
+  try { const f = await withTimeout(fb(), 15000); await withTimeout(f.D.set(f.D.ref(f.db, `open/${comp.cid}`), { name: m.name, date: m.date, day: dayOf(m.date) }), 15000); } catch (e) {}
+}
+// today's and tomorrow's competitions (the rules allow reading no others): [{ cid, name, date }], soonest first
+async function compListOpen() {
+  const f = await withTimeout(fb(), 15000), d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const t1 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), D = f.D;
+  const v = (await withTimeout(D.get(D.query(D.ref(f.db, 'open'), D.orderByChild('day'), D.startAt(t0), D.endAt(t1))), 15000)).val() || {};
+  return Object.entries(v).map(([cid, x]) => ({ cid, name: String(x.name || 'コンペ'), date: String(x.date || ''), day: +x.day || 0 }))
+    .sort((a, b) => a.day - b.day || a.name.localeCompare(b.name, 'ja'));
 }
 function compLeave() {
   if (compOff) compOff();

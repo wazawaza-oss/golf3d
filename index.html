@@ -105,7 +105,7 @@
 
     <div class="grp-t" data-show="player">コンペ</div>
     <div class="grp" data-show="player">
-      <button class="mrow" id="goComp"><span class="mic" style="background:#b8860b"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span><span class="mtx" id="cpRowT">コンペを作る<small>参加者にリンクを送って、全員のスコアを集めます</small></span><span class="mval" id="cpRowV"></span><span class="chev">›</span></button>
+      <button class="mrow" id="goComp"><span class="mic" style="background:#b8860b"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span><span class="mtx" id="cpRowT">コンペ<small>参加する（パスワード）・作る</small></span><span class="mval" id="cpRowV"></span><span class="chev">›</span></button>
     </div>
 
     <div class="grp-t">今日のラウンド</div>
@@ -203,6 +203,26 @@
     <div class="grp mgap"><button class="mrow center big go" id="cpCreate">この内容で作成</button></div>
   </div>
 
+  <!-- joining: today's and tomorrow's competitions, then the organizer's 6-digit password (js/compui.js) -->
+  <div class="mbody" id="mJoin" hidden>
+    <p class="grp-f">今日と明日のコンペです。参加するコンペを選んで、主催者から届いた6桁のパスワードを入れてください。</p>
+    <div id="joinList"></div>
+    <div class="grp-t">主催者の方</div>
+    <div class="grp"><button class="mrow" id="joinNew"><span class="mtx">コンペを作る<small>参加者にパスワードを送って、全員のスコアを集めます</small></span><span class="chev">›</span></button></div>
+  </div>
+
+  <div class="mbody" id="mPin" hidden>
+    <div class="grp">
+      <div class="mcourse"><span class="cn" id="pinTitle"></span></div>
+      <div class="mrow"><span class="mtx">日付</span><span class="mval" id="pinDate"></span></div>
+    </div>
+    <div class="grp-t">パスワード（6桁の数字）</div>
+    <div class="grp"><div class="mrow field"><input type="text" id="pinIn" class="pinin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="パスワード（6桁の数字）" placeholder="000000"></div></div>
+    <p class="grp-f err" id="pinErr" hidden></p>
+    <p class="grp-f">主催者がLINEなどで送った6桁の数字です。</p>
+    <div class="grp mgap"><button class="mrow center big go" id="pinGo">参加する</button></div>
+  </div>
+
   <div class="mbody" id="mComp" hidden>
     <div class="grp">
       <div class="mcourse"><span class="cn" id="cpTitle"></span></div>
@@ -217,7 +237,7 @@
       <div class="mrow field"><label class="mtx" for="cpDateE">日付</label><input type="date" id="cpDateE"></div>
       <button class="mrow" id="cpNine"><span class="mtx">回るコース（前半/後半）<small>このコースとパーを全員に配ります</small></span><span class="mval" id="cpNineV"></span><span class="chev">›</span></button>
       <button class="mrow" id="cpRoster"><span class="mtx">参加者と組<small>組分けもここで決めます</small></span><span class="mval" id="cpRosterV"></span><span class="chev">›</span></button>
-      <button class="mrow" id="cpLinks"><span class="mtx">リンクを送る<small>参加者用リンク・主催者用リンク</small></span><span class="chev">›</span></button>
+      <button class="mrow" id="cpLinks"><span class="mtx">参加者に知らせる<small>アプリのリンクとパスワード・主催者用リンク</small></span><span class="chev">›</span></button>
       <button class="mrow" id="cpMyName"><span class="mtx">自分もプレーする<small>名簿から自分の名前を選ぶ（選ばなくてもよい）</small></span><span class="mval" id="cpMyNameV"></span><span class="chev">›</span></button>
     </div>
     <p class="grp-f" id="cpNote"></p>
@@ -233,7 +253,7 @@
   </div>
 
   <div class="mbody" id="mLinks" hidden>
-    <p class="grp-f">参加者には、上の「参加者用リンク」を送ります。下の「主催者用リンク」は主催者の権限を渡すものです。</p>
+    <p class="grp-f">参加者には、アプリのリンクと6桁のパスワードを送ります。下の「主催者用リンク」は主催者の権限を渡すものです。</p>
     <div id="linkList"></div>
   </div>
 

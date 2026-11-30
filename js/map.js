@@ -121,7 +121,7 @@ map.on('load', () => {
   mapReady = true; lookPaint();  // the chosen line colours (js/look.js)
   refresh();
   if (registered(hole())) { camera(S.view, 0); if (S.prefs.is3D) { set3D(true); refresh(); } }  // as left last time: aimed flat first, then 3D over the hole
-  else if (obDue() && !comp) $('onboard').hidden = false;  // a competition's player gets the course from the organizer
+  else if (obDue() && !comp && !wantJoin) $('onboard').hidden = false;  // nor someone opening the organizer's app link (js/roster.js)  // a competition's player gets the course from the organizer
 });
 
 /* camera presets per hole */

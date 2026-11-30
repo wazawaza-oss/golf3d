@@ -403,6 +403,8 @@ table.sc{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;
 #menu .mrow.add{justify-content:center;min-height:44px;color:#0b5cad;font-size:15px;font-weight:800}
 #menu .mrow:disabled .mtx{color:#8a909a}
 #menu .lbtns{gap:8px;flex-wrap:wrap}
+#menu .mval.pinv{font-size:26px;font-weight:900;letter-spacing:.12em;color:var(--ink);font-variant-numeric:tabular-nums}  /* the players' password */
+#menu .mrow.field input.pinin{font-size:28px;font-weight:900;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums;padding:10px}
 #menu .lbtns button{flex:1;min-width:88px;height:42px;border-radius:10px;background:#eef3fa;color:#0b5cad;font-size:14px;font-weight:900}
 #menu .lbtns button:first-child{background:var(--accent);color:#fff}  /* LINE: the usual way to send */
 #menu .grp-t.lorg{margin-top:44px;padding-top:16px;border-top:1px solid #d9dce1;color:#b3261e;display:flex;align-items:center;gap:8px}

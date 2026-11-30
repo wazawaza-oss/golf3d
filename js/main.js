@@ -4,3 +4,4 @@
 
 if (S.prefs.gps) gpsStart();
 refresh();
+joinStart();  // opened from the players' app link (js/compui.js)
