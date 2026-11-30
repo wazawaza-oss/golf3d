@@ -179,17 +179,15 @@ async function run() {
   await allow('土井さんが同じ2組の千葉さんのスコアを書く', () => sc(p4, pc, 'h05', 'pTeam2Ddd'));
   await deny('土井さんが1組の青木さんのスコアを書く', () => sc(p4, pa, 'h05', 'pTeam2Ddd'));
 
-  section('開催中のコンペの一覧（今日と明日だけ）');
-  const t0 = Date.now(), O = `open/${cid}`, ent = { name: 'ルール確認テスト', date: '2026-01-01', day: t0 };
-  const listQ = (u, a, b) => D.get(D.query(ref(u, 'open'), D.orderByChild('day'), D.startAt(a), D.endAt(b)));
+  section('開催中のコンペの一覧（日付ごと）');
+  const O = `open/${meta.date}/${cid}`, ent = { name: 'ルール確認テスト' };
   await deny('参加者が一覧に載せる', () => D.set(ref(p1, O), ent));
   await deny('部外者が一覧に載せる', () => D.set(ref(out, O), ent));
-  await allow('主催者が一覧に載せる', () => D.set(ref(org, O), ent));
-  await deny('一覧に余計な項目を入れる', () => D.set(ref(org, O), Object.assign({ pin }, ent)));
-  await allow('部外者が今日・明日の一覧を読む', () => listQ(out, t0 - 864e5 + 60000, t0 + 864e5).then(v => { if (!v.child(cid).exists()) throw new Error('一覧にテストのコンペがない'); }));
+  await deny('主催者がコンペと違う日付の所に載せる', () => D.set(ref(org, `open/2026-01-02/${cid}`), ent));
+  await allow('主催者がコンペの日付の所に載せる', () => D.set(ref(org, O), ent));
+  await deny('一覧に余計な項目（パスワード）を入れる', () => D.set(ref(org, O), Object.assign({ pin }, ent)));
+  await allow('部外者がその日の一覧を読む', () => D.get(ref(out, `open/${meta.date}`)).then(v => { if (!v.child(cid).exists()) throw new Error('一覧にテストのコンペがない'); }));
   await deny('部外者が一覧を全部読む', () => D.get(ref(out, 'open')));
-  await deny('部外者が10日前からの一覧を読む', () => listQ(out, t0 - 10 * 864e5, t0 + 864e5));
-  await deny('部外者が10日先までの一覧を読む', () => listQ(out, t0 - 864e5 + 60000, t0 + 10 * 864e5));
   await deny('部外者が期限前に一覧から消す', () => D.remove(ref(out, O)));
 
   section('主催者');
@@ -222,9 +220,9 @@ async function run() {
   await deny('参加者が自分のスコアを書く', () => sc(p3, pc, 'h11', pc));
   await deny('新しい人がリンクで参加する', () => join(out, kP, 'player'));
   await deny('新しい人がパスワードで参加する', () => join(out, pin, 'player'));
-  await deny('主催者が一覧の名前を書きかえる', () => D.set(ref(org, `open/${cid}/name`), '改名'));
+  await deny('主催者が一覧の名前を書きかえる', () => D.set(ref(org, `open/${meta.date}/${cid}/name`), '改名'));
   await allow('参加者はまだ結果を読める', () => D.get(ref(p3, `${C}/scores`)));
-  await allow('誰でも期限切れのコンペを片付けられる（一覧からも消す）', () => D.update(ref(out, ''), { [C]: null, [`expiry/${cid}`]: null, [`open/${cid}`]: null }));
+  await allow('誰でも期限切れのコンペを片付けられる（一覧からも消す）', () => D.update(ref(out, ''), { [C]: null, [`expiry/${cid}`]: null, [`open/${meta.date}/${cid}`]: null }));
 }
 
 async function cleanup() {

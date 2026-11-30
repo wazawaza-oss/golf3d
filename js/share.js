@@ -14,8 +14,8 @@
      scores/{pid}/{hNN}  { v, by, bp, t, fix? }   written by the organizer, or by anyone whose chosen name is in the same team; newest write wins; who (phone, name) and when are kept;
                      fix: someone else changed a value already there (shown as a small mark)
    expiry/{cid}      expires; any app may delete competitions past it
-   open/{cid}        { name, date, day }  the list players choose from (day = local midnight of the date); the rules let
-                     anyone read only today's and tomorrow's (a query on day); written by the organizer's app
+   open/{date}/{cid} { name }  the list players choose from, one place per date ('YYYY-MM-DD'); the app reads only
+                     today's and tomorrow's; written by the organizer's app (the rules check the date is the meta's)
    Players choose the competition from that list and type its 6-digit password (since 2026-12; before, a link carried
    the key), then pick their name; the organizer's roster decides teams. The organizer's link (?c=<cid>&k=<key>&r=org)
    still hands that role to another phone. The database rules check the key and the roster.
@@ -46,7 +46,7 @@ const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => B62[
 const hk = i => 'h' + String(i + 1).padStart(2, '0');  // hole index 0..17 → 'h01'..'h18' (plain 1..18 keys would become an array)
 // the players' password: 6 digits, evenly drawn (4294000000 is a multiple of a million)
 function pin6() { const a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= 4294000000); return String(a[0] % 1e6).padStart(6, '0'); }
-const dayOf = date => new Date(date + 'T00:00:00').getTime();  // local midnight of 'YYYY-MM-DD'
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
 let fbP = null;
 // the home-screen app opens at the address it was added from every time, so an organizer's link there counts once
@@ -245,23 +245,30 @@ async function compConnect() {
 async function pruneExpired(f) {
   try {
     const all = (await withTimeout(f.D.get(f.D.ref(f.db, 'expiry')), 10000)).val() || {}, now = Date.now(), u = {};
-    Object.entries(all).forEach(([id, t]) => { if (t < now) { u[`comps/${id}`] = null; u[`expiry/${id}`] = null; u[`open/${id}`] = null; } });
+    Object.entries(all).forEach(([id, t]) => { if (t < now) { u[`comps/${id}`] = null; u[`expiry/${id}`] = null; } });
     if (Object.keys(u).length) await f.D.update(f.D.ref(f.db), u);
   } catch (e) {}
 }
-// the organizer's app keeps the competition in the list players choose from (also for competitions made before it existed)
+// the organizer's app keeps the competition in the list players choose from (also for competitions made before it
+// existed); a changed date moves it (comp.openAt: the date it was put under). Entries of competitions past their
+// date stay in that day's place, which the app never reads again (the rules let anyone delete them).
 async function compSyncOpen() {
   if (!comp || comp.role !== 'org' || !comp.meta || !(comp.meta.expires > Date.now()) || !/^\d{4}-\d{2}-\d{2}$/.test(comp.meta.date || '')) return;
-  const m = comp.meta;
-  try { const f = await withTimeout(fb(), 15000); await withTimeout(f.D.set(f.D.ref(f.db, `open/${comp.cid}`), { name: m.name, date: m.date, day: dayOf(m.date) }), 15000); } catch (e) {}
+  const m = comp.meta, cid = comp.cid, was = comp.openAt;
+  try {
+    const f = await withTimeout(fb(), 15000), u = { [`open/${m.date}/${cid}`]: { name: m.name } };
+    if (was && was !== m.date) u[`open/${was}/${cid}`] = null;
+    await withTimeout(f.D.update(f.D.ref(f.db), u), 15000);
+    if (comp && comp.cid === cid) { comp.openAt = m.date; saveComp(); }
+  } catch (e) {}
 }
-// today's and tomorrow's competitions (the rules allow reading no others): [{ cid, name, date }], soonest first
+// today's and tomorrow's competitions: [{ cid, name, date }], today's first
 async function compListOpen() {
-  const f = await withTimeout(fb(), 15000), d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const t1 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), D = f.D;
-  const v = (await withTimeout(D.get(D.query(D.ref(f.db, 'open'), D.orderByChild('day'), D.startAt(t0), D.endAt(t1))), 15000)).val() || {};
-  return Object.entries(v).map(([cid, x]) => ({ cid, name: String(x.name || 'コンペ'), date: String(x.date || ''), day: +x.day || 0 }))
-    .sort((a, b) => a.day - b.day || a.name.localeCompare(b.name, 'ja'));
+  const f = await withTimeout(fb(), 15000), d = new Date();
+  const days = [ymd(d), ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))];
+  const vs = await Promise.all(days.map(day => withTimeout(f.D.get(f.D.ref(f.db, `open/${day}`)), 15000).then(s => s.val() || {})));
+  return days.flatMap((date, k) => Object.entries(vs[k]).map(([cid, x]) => ({ cid, name: String((x && x.name) || 'コンペ'), date }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ja')));
 }
 function compLeave() {
   if (compOff) compOff();

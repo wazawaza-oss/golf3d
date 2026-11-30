@@ -42,7 +42,7 @@ The user is a Japanese speaker new to Git: answer in plain Japanese, say what wa
 | `js/score.js` | score page, −/＋ stepper, bottom dock, solo participants sheet; `scoreMark` = ◯ birdie / □ bogey marks on score cells | score entry, dock |
 | `js/rank.js` | ranking page, everyone's scoreboard (editable cells), JPEG scorecard | ranking, scoreboard, image |
 | `js/pages.js` | swipe ranking ← map → score, `goPage` | page swipe |
-| `js/share.js` | Firebase: config, `fb()`, competition copy `comp`, score outbox/sync, create/join/connect, `pin6` (players' 6-digit password), `compSyncOpen` / `compListOpen` (the public `open/` list, today + tomorrow only), `linkUsed` | sync, offline sending |
+| `js/share.js` | Firebase: config, `fb()`, competition copy `comp`, score outbox/sync, create/join/connect, `pin6` (players' 6-digit password), `compSyncOpen` / `compListOpen` (the public `open/{date}` list; the app reads today + tomorrow; `comp.openAt` = date it was put under), `linkUsed` | sync, offline sending |
 | `js/roster.js` | roster/teams, `ensureInvite` (players: 6-digit password; organizer: 22-letter key for the organizer's link), `appLink` (what players get: `?join=1&openExternalBrowser=1`, LINE opens Safari/Chrome; iPhone Safari keeps `?join=1` in the address so the home-screen app added from there opens with it — manifest has no `start_url` on purpose), opening a link (`wantJoin`; old players' links `r=player` no longer join, they lead to the list; the organizer's link still joins), `roleKind`/`roleLabel`, role notice | teams, password, links, roles |
 | `js/roles.js` | `canEdit` (organizer: all; a player with a chosen name: everyone in the same team = cart), `me()`, dock switching (`dockMany`), `applyRoles` (`data-show`), online/offline notice `netNotice` (competitions; the role badge was dropped 2026-11-27) | who may edit what (screen side) |
 | `js/compui.js` | competition screens: joining (`mJoin` list of today's/tomorrow's → `mPin` password → `mPick`), `joinStart` (from the app link: LINE → "open in Safari" → add-to-home card in join mode → list; called by main.js), create, overview, roster editor, 参加者に知らせる (app link + password, organizer's link; LINE/copy/QR), name pick | competition screens |
@@ -76,7 +76,7 @@ Caches: `golf3d-tiles-v1` (map tiles, never cleared by updates), `golf3d-app-<VE
 Firebase Realtime Database (project golfscoreAPP / golfscoreapp-f2d31, anonymous sign-in):
 ```
 expiry/{cid}            expires (cleanup index; any app deletes past ones)
-open/{cid}              {name, date, day}  list players choose from; day = local midnight of date; readable only by a query on day within ±25 h (today + tomorrow); org writes, anyone deletes once expired
+open/{date}/{cid}       {name}  list players choose from, one place per 'YYYY-MM-DD' (the app reads today's and tomorrow's; any signed-in user may read one date's place, never all of open/); org writes only under meta.date; anyone deletes once expired or misplaced. (A query-bounded read rule on a `day` number was tried 2026-12-01 and was always denied.)
 comps/{cid}/meta        {name, date, owner, created, expires}         org writes
            /course      {club, nines:[{name, holes:[{par, tee, green}]}×2]}   org writes
            /roster/{pid} {name, team}                                   org writes

@@ -7,15 +7,14 @@
       }
     },
     "open": {
-      ".read": "auth != null && query.orderByChild === 'day' && query.startAt >= now - 90000000 && query.endAt <= now + 90000000",
-      ".indexOn": ["day"],
-      "$cid": {
-        ".write": "auth != null && ((newData.exists() && root.child('comps/' + $cid + '/members/' + auth.uid + '/role').val() === 'org' && root.child('comps/' + $cid + '/meta/expires').val() > now) || (!newData.exists() && (root.child('comps/' + $cid + '/members/' + auth.uid + '/role').val() === 'org' || !root.child('comps/' + $cid + '/meta').exists() || root.child('comps/' + $cid + '/meta/expires').val() < now)))",
-        ".validate": "$cid.matches(/^[A-Za-z0-9]{10}$/) && newData.hasChildren(['name', 'date', 'day'])",
-        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
-        "date": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "day": { ".validate": "newData.isNumber()" },
-        "$other": { ".validate": false }
+      "$date": {
+        ".read": "auth != null && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+        "$cid": {
+          ".write": "auth != null && ((newData.exists() && root.child('comps/' + $cid + '/members/' + auth.uid + '/role').val() === 'org' && root.child('comps/' + $cid + '/meta/expires').val() > now && root.child('comps/' + $cid + '/meta/date').val() === $date) || (!newData.exists() && (root.child('comps/' + $cid + '/members/' + auth.uid + '/role').val() === 'org' || !root.child('comps/' + $cid + '/meta').exists() || root.child('comps/' + $cid + '/meta/expires').val() < now || root.child('comps/' + $cid + '/meta/date').val() !== $date)))",
+          ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && $cid.matches(/^[A-Za-z0-9]{10}$/) && newData.hasChildren(['name'])",
+          "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+          "$other": { ".validate": false }
+        }
       }
     },
     "comps": {
