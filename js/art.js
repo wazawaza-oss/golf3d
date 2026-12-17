@@ -56,18 +56,17 @@ function artSync() {
   map.addLayer({ id: 'art', type: 'raster', source: 'art',
     paint: { 'raster-fade-duration': 0, 'raster-resampling': id === 'pixel' ? 'nearest' : 'linear' } }, 'rings');  // over the photo, under every line
 }
-// the tiles of every design of the course on screen, for マップを端末に保存 (all of them, so switching works with no signal too)
+// the tiles of the design in use, for マップを端末に保存 (only that one: after switching, settings says 未保存 again)
 function artSaveList() {
-  const c = artCourse(); if (!c) return [];
+  const c = artCourse(), id = artChoice(); if (!c || id === 'off') return [];
   const [w, s, e, n] = c.box, out = [];
   for (let z = c.minzoom; z <= c.maxzoom; z++) {
     const x0 = Math.floor(lng2x(w, z)), x1 = Math.floor(lng2x(e, z)), y0 = Math.floor(lat2y(n, z)), y1 = Math.floor(lat2y(s, z));
-    for (const d of ART_DESIGNS) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++)
-      out.push(artFile(c, d[0], z, x, y));
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++)
+      out.push(artFile(c, id, z, x, y));
   }
   return out;
 }
-const artSaveMB = () => { const c = artCourse(); return c ? Object.values(c.mb).reduce((a, b) => a + b, 0) : 0; };
 
 /* ---------- in 表示の設定 (js/view.js) ---------- */
 const artLabel = () => { const id = artChoice(); return id === 'off' ? '使わない' : ART_DESIGNS.find(d => d[0] === id)[1].replace('（標準）', ''); };

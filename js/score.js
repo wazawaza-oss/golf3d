@@ -39,10 +39,11 @@ const termOf = (v, par) => v === 1 ? 'ホールインワン' : TERM[v - par] || 
    tapping a score cell opens -/+ right under that half of the card */
 let scPlayer = null, scHole = 0;  // scPlayer: id of another player, null = you
 const scWho = () => allPlayers().find(p => p.id === scPlayer) || me();  // me(): js/roles.js
-function scoreEnter() { if (S.page !== 'score') scHole = N - 1; }
+function scoreEnter() { if (S.page !== 'score') { scHole = N - 1; grpHole = grpTeam = null; } }
 function renderScore() {
   const p = scWho(), sum = $('scSum'), board = $('scBoard');
   sum.textContent = ''; board.textContent = '';
+  renderGroup();
   if (!p) { $('scTitle').textContent = 'スコア表'; sum.append(el('span', '', '設定 → コンペ で自分の名前を選ぶと入力できます')); return; }
   const a = strokesOf(p), t = totals(p), isMe = comp ? p.id === comp.player : p === me(), edit = canEdit(p.id);
   $('scTitle').textContent = isMe ? 'スコア表' : `${pName(p)} のスコア表`;
@@ -66,6 +67,85 @@ function renderScore() {
     board.appendChild(tb);
     if (edit && scHole >= from && scHole < from + NINE) board.appendChild(scoreStepper(p, scHole, renderScore));  // view only when not yours to enter
   });
+}
+/* group entry, above your own card: one hole, everyone in the cart (solo: everyone on this phone), one tap each as
+   strokes against par. For copying the cart's screen into the app: holes still empty stand out. Writes through
+   setStroke like every other score box. Hidden with fewer than two people. */
+let grpHole = null, grpTeam = null;  // hole index 0–17 and (organizer) team on screen; null = choose when drawn
+const GRP_DIFF = [-1, 0, 1, 2, 3, 4];
+// the people to enter: a player's cart; the organizer: one team at a time
+function grpPeople() {
+  if (!comp) return { list: S.score.players, teamList: [] };
+  const all = allPlayers().filter(p => canEdit(p.id));
+  if (comp.role !== 'org') return { list: all, teamList: [] };
+  const teamList = [...new Set(all.map(p => p.team))].sort((a, b) => a - b), own = (all.find(p => p.id === comp.player) || {}).team;
+  if (!teamList.includes(grpTeam)) grpTeam = own !== undefined ? own : teamList[0];
+  return { list: all.filter(p => p.team === grpTeam), teamList };
+}
+function renderGroup() {
+  const box = $('scGroup'); box.textContent = '';
+  const { list, teamList } = grpPeople();
+  box.hidden = list.length < 2;
+  if (box.hidden) return;
+  const ph = playHoles(), count = i => list.filter(p => strokesOf(p)[i] != null).length, full = i => count(i) === list.length;
+  // the next hole with someone missing, from a hole on (round the 18); -1 = none
+  const nextOpen = from => { for (let k = 0; k < ROUND; k++) { const i = (from + k) % ROUND; if (!full(i)) return i; } return -1; };
+  if (grpHole == null) { const i = nextOpen(N - 1); grpHole = i < 0 ? N - 1 : i; }
+  const i = grpHole, hp = ph[i].par, done = ph.filter((h, k) => full(k)).length;
+  const head = el('div', 'gh');
+  head.append(el('b', '', comp ? '組のスコア入力' : 'みんなのスコア入力'), el('span', '', `入力済み ${done}/${ROUND}ホール`));
+  box.append(head);
+  if (teamList.length > 1) {
+    const tm = el('div', 'gteams');
+    teamList.forEach(t => {
+      const b = el('button', '', `${t}組`);
+      b.setAttribute('aria-pressed', t === grpTeam);
+      b.onclick = () => { grpTeam = t; grpHole = null; renderScore(); };
+      tm.append(b);
+    });
+    box.append(tm);
+  }
+  const chips = el('div', 'gholes');
+  ph.forEach((h, k) => {
+    const n = count(k), b = el('button', full(k) ? 'done' : n ? 'part' : 'open');
+    b.append(el('b', '', k + 1), el('small', '', full(k) ? '✓' : n ? `${n}/${list.length}` : '未'));
+    b.setAttribute('aria-pressed', k === i);
+    b.setAttribute('aria-label', `${k + 1}番 ${full(k) ? '入力済み' : n ? `${n}人入力済み` : '未入力'}`);
+    b.onclick = () => { grpHole = k; renderScore(); };
+    chips.append(b);
+  });
+  box.append(chips, el('p', 'gpar', `${i + 1}番 ・ Par ${hp}（ボタンはパーとの差、下の小さい数字が打数）`));
+  list.forEach(p => {
+    const v = strokesOf(p)[i], row = el('div', 'grow' + (v == null ? ' open' : '')), top = el('div', 'gtop'), btns = el('div', 'gbtns');
+    const set = nv => { setStroke(p, i, nv); renderScore(); };
+    top.append(el('b', '', pName(p)), el('span', scoreCls(v, hp), v == null ? '未入力' : `${v}打 ${termOf(v, hp)}`));
+    if (v != null) {
+      const clr = el('button', 'gclr', '消す');
+      clr.onclick = () => { set(null); snack(`${pName(p)}の${i + 1}番の${v}打を消しました`, () => set(v)); };
+      top.append(clr);
+    }
+    GRP_DIFF.concat('more').forEach(d => {
+      const more = d === 'more', nv = more ? Math.min(20, Math.max(v == null ? 0 : v, hp + 4) + 1) : hp + d;
+      const b = el('button', ''); if (nv < 1) b.disabled = true;
+      b.append(el('b', '', more ? '＋' : d ? (d > 0 ? '+' : '−') + Math.abs(d) : '±0'), el('small', '', more ? (v > hp + 4 ? v : '') : nv));
+      const on = more ? v > hp + 4 : v === nv;
+      b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', more ? `${pName(p)} 打数を増やす（パー+5以上）` : `${pName(p)} ${nv}打`);
+      b.onclick = () => { if (nv !== v) set(nv); };
+      btns.append(b);
+    });
+    row.append(top, btns);
+    box.append(row);
+  });
+  if (full(i)) {
+    const nx = nextOpen(i + 1);
+    if (nx < 0) box.append(el('p', 'gpar', '✓ 全ホール入力済みです'));
+    else {
+      const b = el('button', 'gnext', `次の未入力（${nx + 1}番）へ ›`);
+      b.onclick = () => { grpHole = nx; renderScore(); };
+      box.append(b);
+    }
+  }
 }
 // one score cell: colored against par; a small mark when someone else changed it (tap for who and when)
 function scoreCell(p, i, sel) {

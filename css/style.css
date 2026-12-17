@@ -542,3 +542,33 @@ body.peek .toast{top:calc(var(--sat) + 12px)}
 #pRank .rkt td.pos.none{font-family:inherit}
 #pRank .rkt td.dv{color:var(--pp-ink);font-weight:600}
 #pRank .rkt td.dv.under{color:var(--pp-red)}
+/* group entry on the score page (js/score.js renderGroup): same paper card as the rest of the page */
+#scGroup{display:grid;gap:8px;min-width:0;background:var(--pp-card);border:1.5px solid var(--pp-ink);border-radius:4px;padding:10px}
+#scGroup .gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#scGroup .gh span{font-size:13px;font-weight:700;color:var(--pp-muted);white-space:nowrap}
+#scGroup button{border:1.5px solid var(--pp-line);border-radius:4px;background:var(--pp-card);color:var(--pp-ink);padding:0;min-width:0}
+#scGroup button[aria-pressed="true"]{background:var(--pp-ink);border-color:var(--pp-ink);color:var(--pp-card)}
+#scGroup button:disabled{opacity:.3}
+.gteams{display:flex;flex-wrap:wrap;gap:6px}
+#scGroup .gteams button{min-width:56px;min-height:36px;font-weight:800}
+.gholes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.gholes button{display:grid;place-items:center;align-content:center;min-height:42px;line-height:1.1}
+.gholes b{font-family:var(--pp-num);font-size:15px}
+.gholes small{font-size:10px;font-weight:800}
+/* still empty stands out; finished ones step back */
+#scGroup .gholes .open,#scGroup .gholes .part{border:2px dashed #b07d00;background:#fff3c9}
+#scGroup .gholes .done{background:var(--pp-soft);color:var(--pp-muted)}
+#scGroup .gholes button[aria-pressed="true"]{outline:3px solid var(--pp-ink);outline-offset:-1px;background:var(--pp-sel);color:var(--pp-ink)}
+#scGroup p.gpar{font-weight:700}
+.grow{display:grid;gap:4px;border-top:1px solid var(--pp-line);padding-top:6px}
+.gtop{display:flex;align-items:center;gap:8px;min-height:32px}
+.gtop b{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.gtop span{font-size:14px;font-weight:800;white-space:nowrap}
+.gtop span.under{color:var(--pp-red)}
+.grow.open .gtop span{background:#fff3c9;border-radius:4px;padding:1px 8px}
+#scGroup .gclr{flex:none;min-height:32px;padding:0 8px;border-color:transparent;color:var(--pp-red);font-size:13px;font-weight:800}
+.gbtns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.gbtns button{display:grid;place-items:center;align-content:center;min-height:46px;line-height:1.15}
+.gbtns b{font-family:var(--pp-num);font-size:16px}
+.gbtns small{font-size:11px;min-height:13px;opacity:.75}
+#scGroup .gnext{min-height:48px;font-weight:800;border-color:var(--pp-ink)}

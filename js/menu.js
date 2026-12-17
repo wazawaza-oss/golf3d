@@ -22,9 +22,12 @@ function clearRound() {
   S.round.pins = {}; S.round.tees = {}; delete S.round.play; delete S.round.green; saveRound();
   S.score.strokes = {}; saveScore();
 }
-const OFF_KEY = 'golf3d.offline';  // { sig } of the course whose map was last saved to this phone
+const OFF_KEY = 'golf3d.offline';  // { sig, at, art, fail, none } of the course whose map was last saved (js/offline.js)
 const courseSig = () => JSON.stringify((comp ? playHoles() : allHoles()).map(h => [h.tee, h.green]));
-const offSaved = () => { const o = loadJSON(OFF_KEY); return !!(o && o.sig === courseSig()); };
+const offArtKey = () => { const c = artCourse(), id = artChoice(); return c && id !== 'off' ? `${c.id}:${id}:${(c.ver && c.ver[id]) || 0}` : ''; };
+// this course's record, if the design now in use is in it (records from before 2026-12-18 saved every design)
+const offRec = () => { const o = loadJSON(OFF_KEY), k = offArtKey(); return o && o.sig === courseSig() && (!k || o.art === undefined || o.art === k) ? o : null; };
+const offSaved = () => { const o = offRec(); return !!o && !o.fail; };
 let offState = null;  // { pct } while the map is being saved
 const M_TITLE = { mMain: '設定', mJump: 'コースの切り替え', mNine: '回るコースの選択', mTest: 'テスト用の機能', mMore: '詳細設定' };
 const M_RENDER = { mMain: () => renderMenu(), mNine: () => renderNinePick(), mJump: () => renderLib() };  // redraw a screen when coming back to it
@@ -60,13 +63,13 @@ function renderMenu() {
   $('stCompV').textContent = comp ? roleLabel() : '';
   step('stLinksMark', 3, false); $('stLinks').disabled = !comp;
   $('stLinksS').textContent = comp ? '参加者用リンクをLINEなどで送ります' : '2でコンペを作ると送れます';
-  const saved = offSaved() && !offState, busy = offState && `保存中 ${offState.pct}%`;
+  const saved = offSaved() && !offState, busy = offState && `保存中 ${offState.pct}%`, rec = offRec(), part = !offState && rec && rec.fail;
   // checklist for using it without signal: home screen, map saved (the right side is the state, the row is the button)
   const { list } = offTiles();
   $('ckOffMark').className = 'ck ' + (saved ? 'ok' : 'no');
-  $('ckOffVal').textContent = busy || (saved ? '保存済み' : '未保存');
+  $('ckOffVal').textContent = busy || (saved ? '保存済み' : part ? '一部失敗' : '未保存');
   $('offInfo').textContent = !list.length ? '先にコースを登録してください（登録したホールの周りを保存します）'
-    : saved ? '押すと保存し直します' : `航空写真と高低差 約${offMB(list)}MB・Wi-Fiのある所で`;
+    : saved ? '押すと保存し直します' : part ? `${rec.fail}枚が保存できていません。押すと残りを保存します` : `航空写真と高低差 約${offMB(list)}MB・Wi-Fiのある所で`;
   const a2ok = a2.app || !a2.on;  // already in the home-screen app, or a computer (not needed)
   $('ckA2Mark').className = 'ck ' + (a2ok ? 'ok' : 'no');
   $('ckA2Val').textContent = a2.app ? '追加済み' : a2.on ? '未追加' : '不要';

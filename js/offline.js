@@ -3,11 +3,14 @@
 "use strict";
 
 /* offline save: only around the holes placed (220 m beyond them); nothing before a hole is registered.
-   (Saving "the map on screen" could mean thousands of tiles when zoomed out.) */
-const OFF_MAX = 3000;  // never more tiles than this in one save
+   (Saving "the map on screen" could mean thousands of tiles when zoomed out.) Easy on the map server: two requests at a
+   time, only what is not on the phone yet, a cap on the number and size, and it stops when the signal is gone. */
+const OFF_MAX = 3000, OFF_MAX_MB = 100;  // never more than this in one save
+const OFF_PARALLEL = 2, OFF_GIVE_UP = 10;  // requests at a time; failures in a row before stopping
 // bytes per tile measured on GSI tiles (Oct 2026): photos ~10 KB (z14+) / ~70 KB (z12–13), elevation ~110 KB
-const offBytes = list => list.reduce((s, t) => s + (t.kind === 'art' ? 0 : t.kind === 'dem' ? 110 : t.z >= 14 ? 11 : 70), 0) * 1024;
-const offMB = list => Math.max(1, Math.round(offBytes(list) / 1048576 + (list.some(t => t.kind === 'art') ? artSaveMB() : 0)));  // map designs: their real size (js/art.js)
+const artAvgBytes = () => { const c = artCourse(), n = artSaveList().length; return c && n ? (c.mb[artChoice()] || 0) * 1048576 / n : 0; };
+const offBytes = list => { const art = artAvgBytes(); return list.reduce((s, t) => s + (t.kind === 'art' ? art : (t.kind === 'dem' ? 110 : t.z >= 14 ? 11 : 70) * 1024), 0); };
+const offMB = list => Math.max(1, Math.round(offBytes(list) / 1048576));
 function offTiles() {
   // in a competition: the organizer's course; otherwise every nine of this phone's course
   const pts = []; (comp ? playHoles() : allHoles()).forEach(h => { if (h.tee) pts.push(h.tee); if (h.green) pts.push(h.green); });
@@ -19,41 +22,87 @@ function offTiles() {
   const range = (z, fn) => { const x0 = Math.floor(lng2x(w, z)), x1 = Math.floor(lng2x(e, z)), y0 = Math.floor(lat2y(n, z)), y1 = Math.floor(lat2y(s, z)); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) fn(x, y); };
   for (let z = 12; z <= 18; z++) range(z, (x, y) => list.push({ kind: 'photo', z, x, y }));
   for (let z = 12; z <= 15; z++) range(z, (x, y) => list.push({ kind: 'dem', z, x, y }));
-  artSaveList().forEach(url => list.push({ kind: 'art', url }));  // the course's map designs (js/art.js)
+  artSaveList().forEach(url => list.push({ kind: 'art', url }));  // the map design in use (js/art.js)
   return { list, fromHoles: true };
 }
-// save the aerial photos and elevation around the course to this phone, after saying how much; progress shows in settings
-function offSaveRun() {
-  if (offState) return;
+// the addresses of one tile, best first. Elevation z15: the 5 m mesh, else the 10 m one above it (as heights() reads it)
+const offUrls = t => t.kind === 'art' ? [t.url]
+  : t.kind === 'photo' ? [`${GSI}seamlessphoto/${t.z}/${t.x}/${t.y}.jpg`]
+  : t.z >= 15 ? [`${GSI}dem5a_png/15/${t.x}/${t.y}.png`, `${GSI}dem_png/14/${t.x >> 1}/${t.y >> 1}.png`]
+  : [`${GSI}dem_png/${t.z}/${t.x}/${t.y}.png`];
+async function offMissing(cache, list) {
+  const out = [];
+  for (const t of list) {
+    let has = false;
+    for (const url of offUrls(t)) if (await cache.match(url)) { has = true; break; }
+    if (!has) out.push(t);
+  }
+  return out;
+}
+// fetch one address into the cache: 'ok' · 'none' (the server has no tile there) · 'fail' · 'full' (no room on the phone)
+async function offGet(cache, url) {
+  if (await cache.match(url)) return 'ok';
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
+  try {
+    const res = await fetch(url, { mode: 'cors', signal: ac.signal });
+    if (res.status === 404) return 'none';
+    if (!res.ok) return 'fail';
+    const blob = await res.blob();
+    try { await cache.put(url, new Response(blob, { headers: { 'Content-Type': blob.type } })); } catch (e) { return 'full'; }
+    return 'ok';
+  } catch (e) { return 'fail'; }
+  finally { clearTimeout(timer); }
+}
+// keep what was saved for this course: fail = tiles still missing, none = tiles the server does not have
+const offRecord = (fail, none) => saveJSON(OFF_KEY, { sig: courseSig(), at: Date.now(), art: offArtKey(), fail, none });
+// save the map around the course to this phone, after saying how much; progress shows in settings
+let offAsking = false;
+async function offSaveRun() {
+  if (offState || offAsking) return;
   const { list } = offTiles();
   if (!list.length) { snack('先にコースを登録してください。登録したホールの周りを保存します', () => openSetup(), '登録する'); return; }
-  if (list.length > OFF_MAX) { toast(`範囲が広すぎます（${list.length}枚）。ホールの位置が離れすぎていないか、コース登録を確かめてください`); return; }
-  ask('マップを端末に保存しますか？', `${list.some(t => t.kind === 'art') ? '航空写真・高低差・マップのデザイン' : '航空写真と高低差'}のデータ ${list.length}枚、約${offMB(list)}MBを通信します。Wi-Fiのある所がおすすめです。保存済みの分は通信しません`,
-    '保存する', () => offSave(list), { go: true });
+  offAsking = true;
+  let cache, need;
+  try { cache = await openCache(); need = cache && await offMissing(cache, list); } catch (e) { need = null; }
+  offAsking = false;
+  if (!need) { toast('このブラウザでは端末に保存できません'); return; }
+  if (!need.length) { offRecord(0, 0); renderMenu(); toast('このコースの地図は保存済みです（通信していません）'); return; }
+  if (need.length > OFF_MAX || offBytes(need) > OFF_MAX_MB * 1048576) { toast(`範囲が広すぎます（${need.length}枚、約${offMB(need)}MB）。ホールの位置が離れすぎていないか、コース登録を確かめてください`); return; }
+  ask('マップを端末に保存しますか？', `${list.some(t => t.kind === 'art') ? '航空写真・高低差・マップのデザイン' : '航空写真と高低差'}のデータ ${need.length}枚、約${offMB(need)}MBを通信します。Wi-Fiのある所がおすすめです。保存済みの分は通信しません`,
+    '保存する', () => offSave(cache, list, need), { go: true });
 }
-async function offSave(list) {
-  if (!(await openCache())) { toast('このブラウザでは端末に保存できません'); return; }
-  let done = 0, fail = 0, i = 0;
+async function offSave(cache, list, need) {
+  let done = 0, ok = 0, none = 0, row = 0, i = 0, full = false;
   offState = { pct: 0 }; renderMenu();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}  // ask the browser not to clear it
   const worker = async () => {
-    while (i < list.length) {
-      const t = list[i++];
-      try {
-        if (t.kind === 'art') { if (!(await tileBlob(t.url))) fail++; }
-        else if (t.kind === 'photo') { if (!(await tileBlob(`${GSI}seamlessphoto/${t.z}/${t.x}/${t.y}.jpg`))) fail++; }
-        else if (!(await heights(t.z, t.x, t.y))) fail++;
-      } catch (e) { fail++; }
-      const p = Math.floor(++done / list.length * 100);
+    while (i < need.length && !full && row < OFF_GIVE_UP) {
+      let r = 'none';
+      try { for (const url of offUrls(need[i++])) { r = await offGet(cache, url); if (r !== 'none') break; } } catch (e) { r = 'fail'; }
+      if (r === 'ok') { ok++; row = 0; } else if (r === 'none') { none++; row = 0; } else if (r === 'full') full = true; else row++;
+      const p = Math.floor(++done / need.length * 100);
       if (p !== offState.pct) { offState.pct = p; if (!$('menu').hidden) renderMenu(); }
     }
   };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  await Promise.all(Array.from({ length: OFF_PARALLEL }, worker));
   offState = null;
-  const ok = fail <= list.length * .3;
-  if (ok) saveJSON(OFF_KEY, { sig: courseSig(), at: Date.now() });
+  hCache.clear();  // heights that failed earlier with no signal can be read now
+  const fail = need.length - ok - none;
+  offRecord(fail, none);
   renderMenu();
-  toast(ok ? '端末に保存しました。電波がなくても地図が見られます' : '一部しか保存できませんでした。電波の良い場所でもう一度お試しください');
+  toast(!fail ? '端末に保存しました。電波がなくても地図が見られます'
+    : full ? `端末の空き容量が足りず、${fail}枚を保存できませんでした`
+    : `${fail}枚を保存できませんでした。電波の良い場所で、もう一度「マップを端末に保存」を押してください`);
 }
+// the phone may have thrown saved tiles away since: check once at start-up, so 保存済み stays true
+async function offVerify() {
+  const o = loadJSON(OFF_KEY);
+  if (!o || o.fail || o.sig !== courseSig()) return;
+  const cache = await openCache(); if (!cache) return;
+  const gone = (await offMissing(cache, offTiles().list)).length - (o.none || 0);
+  if (gone > 0 && offSaved()) { offRecord(gone, o.none || 0); if (!$('menu').hidden) renderMenu(); }
+}
+setTimeout(() => offVerify().catch(() => {}), 3000);
 
 
 /* the app itself works offline through the service worker (sw.js). When a new version takes over,

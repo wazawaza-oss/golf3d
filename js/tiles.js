@@ -91,6 +91,7 @@ function heights(z, x, y) {
     return await demRaw('dem_png', z, x, y);
   })();
   hCache.set(key, p);
+  p.then(h => { if (!h) hCache.delete(key); }, () => hCache.delete(key));  // no signal: try again next time
   if (hCache.size > 400) hCache.delete(hCache.keys().next().value);
   return p;
 }
