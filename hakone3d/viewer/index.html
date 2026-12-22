@@ -1,0 +1,20 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>箱根園 3D 検証</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#17301f;--line:#cfd8cc;--go:#1f6b3a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:14px/1.35 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:var(--ink);background:#bfe0f3}
+body{display:flex;flex-direction:column;height:100dvh}#stage{position:relative;flex:1;min-height:0;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+header{padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:#fff;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+button{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px}
+button[aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff}
+#t{text-align:center}#t b{font-size:19px}[hidden]{display:none!important}#t .d{white-space:nowrap;display:flex;justify-content:center;gap:7px;font-size:13px;font-variant-numeric:tabular-nums}#t small{color:#5b6b5f}
+#note{position:absolute;z-index:1;left:8px;top:6px;max-width:calc(100% - 16px);font-size:12px;background:#fff;padding:3px 7px;border-radius:4px}#note:empty{display:none}
+footer{background:#fff;border-top:1px solid var(--line);padding:6px 8px calc(4px + env(safe-area-inset-bottom))}
+.r{display:flex;gap:6px;margin-bottom:5px}.r button{flex:1;padding:0 2px;white-space:nowrap}
+#cr{font-size:10px;color:#4a584d;overflow-wrap:anywhere}#cr a{color:inherit}
+details{font-size:12px}summary{padding:4px 0}details .r button{min-height:36px}
+.f{position:absolute;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;background:#fff;border:1px solid var(--ink);border-radius:4px;padding:0 5px;white-space:nowrap}.f.q{border-style:dashed}
+</style>
+</head><body>
+<header><button id="prev" aria-label="前のホール">◀</button><div id="t"></div><button id="next" aria-label="次のホール">▶</button></header><main id="stage"><div id="note"></div><div id="flags"></div></main>
+<footer><div class="r" id="gr"></div><div class="r" id="vw"></div><details><summary>検証用の設定</summary><div class="r" id="ex"></div><div class="r"><button id="est" aria-pressed="true">位置が任意の樹木も表示</button></div></details><div id="cr"></div></footer>
+<script type="module" src="./viewer.js"></script></body></html>

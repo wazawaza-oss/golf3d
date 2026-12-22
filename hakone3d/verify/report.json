@@ -1,0 +1,680 @@
+{
+ "dem": "gsi",
+ "commonBytes": 622503,
+ "holesBytes": 967884,
+ "holes": [
+  {
+   "hole": 1,
+   "kb": 47.3,
+   "planMaxM": 0.008,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.003,
+   "zCenterMaxM": 0.003,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     852.7,
+     852.6
+    ],
+    "tee": [
+     664.9,
+     664.9
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 1,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     260,
+     250
+    ]
+   ]
+  },
+  {
+   "hole": 2,
+   "kb": 35.8,
+   "planMaxM": 0.007,
+   "llMaxM": 0.004,
+   "zVertMaxM": 0.002,
+   "zCenterMaxM": 0.001,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     1088.4,
+     1088.2
+    ],
+    "tee": [
+     339.9,
+     339.9
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 1,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     125,
+     101
+    ]
+   ]
+  },
+  {
+   "hole": 3,
+   "kb": 49.8,
+   "planMaxM": 0.007,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.004,
+   "zCenterMaxM": 0.005,
+   "area": {
+    "bunker": [
+     64.8,
+     64.8
+    ],
+    "green": [
+     1193.5,
+     1193.4
+    ],
+    "tee": [
+     567.1,
+     567.1
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     326,
+     262
+    ],
+    [
+     "R",
+     326,
+     279
+    ]
+   ]
+  },
+  {
+   "hole": 4,
+   "kb": 64.8,
+   "planMaxM": 0.008,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.016,
+   "area": {
+    "bunker": [
+     104.2,
+     104.2
+    ],
+    "green": [
+     1320.6,
+     1320.8
+    ],
+    "tee": [
+     598.5,
+     598.6
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 4,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     350,
+     342
+    ]
+   ]
+  },
+  {
+   "hole": 5,
+   "kb": 65.0,
+   "planMaxM": 0.008,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.006,
+   "zCenterMaxM": 0.009,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     1038.1,
+     1038.1
+    ],
+    "tee": [
+     410.9,
+     410.9
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     500,
+     445
+    ]
+   ]
+  },
+  {
+   "hole": 6,
+   "kb": 58.8,
+   "planMaxM": 0.009,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.02,
+   "area": {
+    "bunker": [
+     190.7,
+     190.7
+    ],
+    "green": [
+     2198.3,
+     2198.4
+    ],
+    "tee": [
+     171.4,
+     171.5
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     380,
+     349
+    ]
+   ]
+  },
+  {
+   "hole": 7,
+   "kb": 49.5,
+   "planMaxM": 0.009,
+   "llMaxM": 0.007,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.007,
+   "area": {
+    "bunker": [
+     158.1,
+     158.1
+    ],
+    "green": [
+     1516.8,
+     1516.8
+    ],
+    "tee": [
+     394.8,
+     394.8
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     320,
+     285
+    ],
+    [
+     "R",
+     320,
+     285
+    ]
+   ]
+  },
+  {
+   "hole": 8,
+   "kb": 45.0,
+   "planMaxM": 0.008,
+   "llMaxM": 0.006,
+   "zVertMaxM": 0.003,
+   "zCenterMaxM": 0.014,
+   "area": {
+    "bunker": [
+     169.9,
+     170.0
+    ],
+    "green": [
+     1359.7,
+     1359.6
+    ],
+    "tee": [
+     174.4,
+     174.4
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     131,
+     99
+    ],
+    [
+     "R",
+     131,
+     139
+    ]
+   ]
+  },
+  {
+   "hole": 9,
+   "kb": 51.3,
+   "planMaxM": 0.009,
+   "llMaxM": 0.006,
+   "zVertMaxM": 0.006,
+   "zCenterMaxM": 0.022,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     1159.2,
+     1159.2
+    ],
+    "tee": [
+     22.9,
+     22.9
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 1,
+   "missing": [
+    "fairway"
+   ],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     365,
+     346
+    ],
+    [
+     "R",
+     365,
+     359
+    ]
+   ]
+  },
+  {
+   "hole": 10,
+   "kb": 54.9,
+   "planMaxM": 0.008,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.004,
+   "zCenterMaxM": 0.006,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     1368.0,
+     1368.0
+    ],
+    "tee": [
+     696.5,
+     696.5
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 1,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     480,
+     371
+    ],
+    [
+     "R",
+     480,
+     354
+    ]
+   ]
+  },
+  {
+   "hole": 11,
+   "kb": 59.5,
+   "planMaxM": 0.008,
+   "llMaxM": 0.006,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.002,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     975.8,
+     976.2
+    ],
+    "tee": [
+     131.2,
+     131.2
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 1,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     289,
+     304
+    ]
+   ]
+  },
+  {
+   "hole": 12,
+   "kb": 49.8,
+   "planMaxM": 0.006,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.003,
+   "zCenterMaxM": 0.017,
+   "area": {
+    "bunker": [
+     87.3,
+     87.3
+    ],
+    "green": [
+     1651.8,
+     1651.9
+    ],
+    "tee": [
+     713.0,
+     713.0
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     135,
+     167
+    ]
+   ]
+  },
+  {
+   "hole": 13,
+   "kb": 62.3,
+   "planMaxM": 0.009,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.012,
+   "area": {
+    "bunker": [
+     263.4,
+     263.4
+    ],
+    "green": [
+     1805.6,
+     1805.5
+    ],
+    "tee": [
+     982.9,
+     983.2
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 3,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     361,
+     329
+    ]
+   ]
+  },
+  {
+   "hole": 14,
+   "kb": 50.2,
+   "planMaxM": 0.008,
+   "llMaxM": 0.007,
+   "zVertMaxM": 0.004,
+   "zCenterMaxM": 0.015,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     864.9,
+     865.0
+    ],
+    "tee": [
+     310.5,
+     310.6
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 1,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     340,
+     290
+    ]
+   ]
+  },
+  {
+   "hole": 15,
+   "kb": 38.1,
+   "planMaxM": 0.006,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.003,
+   "zCenterMaxM": 0.001,
+   "area": {
+    "bunker": [
+     113.6,
+     113.6
+    ],
+    "green": [
+     788.3,
+     788.3
+    ],
+    "tee": [
+     434.5,
+     434.5
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     110,
+     111
+    ]
+   ]
+  },
+  {
+   "hole": 16,
+   "kb": 53.1,
+   "planMaxM": 0.007,
+   "llMaxM": 0.006,
+   "zVertMaxM": 0.004,
+   "zCenterMaxM": 0.023,
+   "area": {
+    "bunker": [
+     89.2,
+     89.2
+    ],
+    "green": [
+     1486.3,
+     1486.4
+    ],
+    "tee": [
+     416.8,
+     416.8
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [
+    "fairway"
+   ],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     260,
+     273
+    ]
+   ]
+  },
+  {
+   "hole": 17,
+   "kb": 57.2,
+   "planMaxM": 0.009,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.069,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     405.9,
+     406.0
+    ],
+    "tee": [
+     46.3,
+     46.3
+    ]
+   },
+   "greens": [
+    "S"
+   ],
+   "tees": 2,
+   "missing": [],
+   "copyright": true,
+   "distDiff": [
+    [
+     "S",
+     436,
+     425
+    ]
+   ]
+  },
+  {
+   "hole": 18,
+   "kb": 52.8,
+   "planMaxM": 0.009,
+   "llMaxM": 0.005,
+   "zVertMaxM": 0.005,
+   "zCenterMaxM": 0.007,
+   "area": {
+    "bunker": [
+     0.0,
+     0
+    ],
+    "green": [
+     1326.2,
+     1326.2
+    ],
+    "tee": [
+     166.6,
+     166.6
+    ]
+   },
+   "greens": [
+    "L",
+    "R"
+   ],
+   "tees": 1,
+   "missing": [
+    "fairway"
+   ],
+   "copyright": true,
+   "distDiff": [
+    [
+     "L",
+     350,
+     325
+    ],
+    [
+     "R",
+     350,
+     341
+    ]
+   ]
+  }
+ ],
+ "ng": []
+}
