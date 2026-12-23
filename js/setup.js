@@ -33,6 +33,7 @@ function renderReg() {
   const c = S.draft.course;
   if (!$('rgInfo').dataset.busy) $('rgInfo').classList.remove('err');
   if (!$('rgInfo').dataset.busy) $('rgInfo').textContent = c.area && c.area.name ? `選んだゴルフ場：${c.area.name}` : c.area ? 'ゴルフ場の場所を選びました' : 'まだ選んでいません（今の地図の場所のまま進めることもできます）';
+  regPresets($('rgQ').value);
   const base = c.tees.find(t => t.id === c.baseTee);
   $('rgNinesS').textContent = `${c.nines.map(x => x.name).join('・')}／ティー ${c.tees.map(t => t.name).join('・')}（地図に置く色：${base ? base.name : ''}）`;
   const box = $('rgHoles'); box.textContent = '';

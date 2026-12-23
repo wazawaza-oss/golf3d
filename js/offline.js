@@ -8,12 +8,12 @@
 const OFF_MAX = 3000, OFF_MAX_MB = 100;  // never more than this in one save
 const OFF_PARALLEL = 2, OFF_GIVE_UP = 10;  // requests at a time; failures in a row before stopping
 // bytes per tile measured on GSI tiles (Oct 2026): photos ~10 KB (z14+) / ~70 KB (z12–13), elevation ~110 KB
-const artAvgBytes = () => { const c = artCourse(), n = artSaveList().length; return c && n ? (c.mb[artChoice()] || 0) * 1048576 / n : 0; };
-const offBytes = list => { const art = artAvgBytes(); return list.reduce((s, t) => s + (t.kind === 'art' ? art : (t.kind === 'dem' ? 110 : t.z >= 14 ? 11 : 70) * 1024), 0); };
+const artAvgBytes = () => { const c = artCourse(), n = artSaveList().length; return c && c.mb && n ? (c.mb[artChoice()] || 0) * 1048576 / n : 0; };
+const offBytes = list => { const art = artAvgBytes(); return list.reduce((s, t) => s + (t.kind === 'art' ? t.b || art : (t.kind === 'dem' ? 110 : t.z >= 14 ? 11 : 70) * 1024), 0); };
 const offMB = list => Math.max(1, Math.round(offBytes(list) / 1048576));
-function offTiles() {
-  // in a competition: the organizer's course; otherwise every nine of this phone's course
-  const pts = []; (comp ? playHoles() : allHoles()).forEach(h => { if (h.tee) pts.push(h.tee); if (h.green) pts.push(h.green); });
+// in a competition: the organizer's course; otherwise every nine of this phone's course; or only the holes given
+function offTiles(hs = comp ? playHoles() : allHoles()) {
+  const pts = []; hs.forEach(h => { if (h.tee) pts.push(h.tee); if (h.green) pts.push(h.green); });
   if (!pts.length) return { list: [], fromHoles: false };
   let w = Math.min(...pts.map(p => p[0])), e = Math.max(...pts.map(p => p[0])), s = Math.min(...pts.map(p => p[1])), n = Math.max(...pts.map(p => p[1]));
   const dLat = 220 / 111320, dLng = 220 / (111320 * Math.cos(rad((s + n) / 2)));
@@ -22,7 +22,7 @@ function offTiles() {
   const range = (z, fn) => { const x0 = Math.floor(lng2x(w, z)), x1 = Math.floor(lng2x(e, z)), y0 = Math.floor(lat2y(n, z)), y1 = Math.floor(lat2y(s, z)); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) fn(x, y); };
   for (let z = 12; z <= 18; z++) range(z, (x, y) => list.push({ kind: 'photo', z, x, y }));
   for (let z = 12; z <= 15; z++) range(z, (x, y) => list.push({ kind: 'dem', z, x, y }));
-  artSaveList().forEach(url => list.push({ kind: 'art', url }));  // the map design in use (js/art.js)
+  artSaveList(hs).forEach(url => list.push({ kind: 'art', url, b: modelFileBytes(url) }));  // the map design in use (js/art.js)
   return { list, fromHoles: true };
 }
 // the addresses of one tile, best first. Elevation z15: the 5 m mesh, else the 10 m one above it (as heights() reads it)
@@ -54,24 +54,32 @@ async function offGet(cache, url) {
   finally { clearTimeout(timer); }
 }
 // keep what was saved for this course: fail = tiles still missing, none = tiles the server does not have
-const offRecord = (fail, none) => saveJSON(OFF_KEY, { sig: courseSig(), at: Date.now(), art: offArtKey(), fail, none });
+// part = the name of the one half saved (missing = the whole course)
+const offRecord = (fail, none, part) => saveJSON(OFF_KEY, Object.assign({ sig: courseSig(), at: Date.now(), art: offArtKey(), fail, none }, part ? { part } : {}));
+const offHalf = () => playNines()[N <= NINE ? 0 : 1];  // the half on screen: for saving only what is played
 // save the map around the course to this phone, after saying how much; progress shows in settings
 let offAsking = false;
-async function offSaveRun() {
+async function offSaveRun(half) {  // half: only this half (a nine), else the whole course
   if (offState || offAsking) return;
-  const { list } = offTiles();
+  const { list } = offTiles(half ? half.holes : undefined), part = half && half.name;
   if (!list.length) { snack('先にコースを登録してください。登録したホールの周りを保存します', () => openSetup(), '登録する'); return; }
   offAsking = true;
   let cache, need;
   try { cache = await openCache(); need = cache && await offMissing(cache, list); } catch (e) { need = null; }
   offAsking = false;
   if (!need) { toast('このブラウザでは端末に保存できません'); return; }
-  if (!need.length) { offRecord(0, 0); renderMenu(); toast('このコースの地図は保存済みです（通信していません）'); return; }
+  if (!need.length) { await offDone(cache, 0, 0, part); renderMenu(); toast(`${part ? `${part}の9ホール` : 'このコース'}の地図は保存済みです（通信していません）`); return; }
   if (need.length > OFF_MAX || offBytes(need) > OFF_MAX_MB * 1048576) { toast(`範囲が広すぎます（${need.length}枚、約${offMB(need)}MB）。ホールの位置が離れすぎていないか、コース登録を確かめてください`); return; }
-  ask('マップを端末に保存しますか？', `${list.some(t => t.kind === 'art') ? '航空写真・高低差・マップのデザイン' : '航空写真と高低差'}のデータ ${need.length}枚、約${offMB(need)}MBを通信します。Wi-Fiのある所がおすすめです。保存済みの分は通信しません`,
-    '保存する', () => offSave(cache, list, need), { go: true });
+  const h = offHalf(), c = artCourse();
+  ask(part ? `${part}の9ホールだけ保存しますか？` : 'マップを端末に保存しますか？', `${list.some(t => t.kind === 'art') ? `航空写真・高低差・${c && c.model ? 'コースの3D' : 'マップのデザイン'}` : '航空写真と高低差'}のデータ ${need.length}枚、約${offMB(need)}MBを通信します。Wi-Fiのある所がおすすめです。保存済みの分は通信しません`,
+    '保存する', () => offSave(cache, list, need, part), Object.assign({ go: true }, !half && playNines()[0] !== playNines()[1] && h.holes.some(registered) ? { alt: [`${h.name}の9ホールだけ保存する`, () => offSaveRun(h)] } : {}));
 }
-async function offSave(cache, list, need) {
+// after saving one half: if the other half is there too, the whole course is saved
+async function offDone(cache, fail, none, part) {
+  if (part && !fail && !(await offMissing(cache, offTiles().list)).length) part = '';
+  offRecord(fail, none, part);
+}
+async function offSave(cache, list, need, part) {
   let done = 0, ok = 0, none = 0, row = 0, i = 0, full = false;
   offState = { pct: 0 }; renderMenu();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}  // ask the browser not to clear it
@@ -88,9 +96,9 @@ async function offSave(cache, list, need) {
   offState = null;
   hCache.clear();  // heights that failed earlier with no signal can be read now
   const fail = need.length - ok - none;
-  offRecord(fail, none);
+  await offDone(cache, fail, none, part);
   renderMenu();
-  toast(!fail ? '端末に保存しました。電波がなくても地図が見られます'
+  toast(!fail ? `${part ? `${part}の9ホールを` : ''}端末に保存しました。電波がなくても地図が見られます`
     : full ? `端末の空き容量が足りず、${fail}枚を保存できませんでした`
     : `${fail}枚を保存できませんでした。電波の良い場所で、もう一度「マップを端末に保存」を押してください`);
 }
@@ -99,8 +107,9 @@ async function offVerify() {
   const o = loadJSON(OFF_KEY);
   if (!o || o.fail || o.sig !== courseSig()) return;
   const cache = await openCache(); if (!cache) return;
-  const gone = (await offMissing(cache, offTiles().list)).length - (o.none || 0);
-  if (gone > 0 && offSaved()) { offRecord(gone, o.none || 0); if (!$('menu').hidden) renderMenu(); }
+  const half = o.part && playNines().find(x => x.name === o.part); if (o.part && !half) return;
+  const gone = (await offMissing(cache, offTiles(half ? half.holes : undefined).list)).length - (o.none || 0);
+  if (gone > 0 && offRec()) { offRecord(gone, o.none || 0, o.part); if (!$('menu').hidden) renderMenu(); }
 }
 setTimeout(() => offVerify().catch(() => {}), 3000);
 

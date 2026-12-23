@@ -64,6 +64,12 @@ async function searchGSIBoth(q) {
   }
   return list.sort((a, b) => b.likely - a.likely);
 }
+// ready-made courses (js/presets.js) for what is typed; with nothing typed, all of them. No network
+function regPresets(q) {
+  const box = $('rgPre'); box.textContent = ''; q = q.trim();
+  PRESETS.filter(p => !q || p.words.test(q) || p.name.includes(q)).forEach(p => box.append(presetRow(p)));
+}
+$('rgQ').addEventListener('input', () => regPresets($('rgQ').value));
 async function runSearch(gsi) {
   const q = $('rgQ').value.trim(), info = $('rgInfo');
   info.classList.remove('err');
@@ -111,7 +117,12 @@ $('rgQ').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.prevent
 
 /* a chosen place: the map goes there and the draft remembers the area (used by the OSM draft).
    Far from the course being registered, with holes already placed there: that is a different golf club, ask first */
-function regUsePlace(p) {
+function regUsePlace(p, own) {
+  const pre = PRESETS.find(x => distM(x.center, p.center) < 1200);
+  if (pre && !own && (p.golf || p.likely)) {
+    ask(`「${pre.name}」は登録済みのデータがあります`, '18ホールのグリーン・ティー・パー・ヤードが入った状態で、すぐ使えます', '登録済みを使う', () => presetUse(pre), { go: true, alt: ['自分で置いて登録する', () => regUsePlace(p, true)] });
+    return;
+  }
   const d = S.draft, c = d.course, area = { bbox: p.bbox, osm: p.golf ? p.osm : null, name: p.name };
   const far = distM(c.center, p.center) > 3000, placed = c.nines.some(x => x.holes.some(h => h.tee || h.green));
   const apply = fresh => {

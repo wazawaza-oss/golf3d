@@ -48,7 +48,9 @@ function focusCalc() {
   if (inSetup() || !fadeOn()) return null;
   const h = hole(), tee = roundTee();
   if (!h || !tee || !h.green) return null;
-  return { caps: holeCaps(tee, h.green, pinLL()), lat: h.green[1], n: N };
+  const caps = holeCaps(tee, greenLL(), pinLL()), two = twoGreens();
+  if (two) [two.L.ll, two.R.ll].forEach(g => { if (distM(g, greenLL()) > 5) caps.push({ a: g, b: g, r: 60 }); });  // both greens keep their colour
+  return { caps, lat: h.green[1], n: N };
 }
 // the round (all its holes, wider): where trees are looked for
 let round = null, roundKey = '';
@@ -214,7 +216,7 @@ const treeColor = () => focus ? ['case', ['in', `,${focus.n},`, ['get', 'hs']], 
 let treeColorNow = '';
 function treesShow() {
   if (!mapReady || !map.getLayer('trees')) return;
-  const on = treesOn() && S.is3D && !!round;
+  const on = treesOn() && S.is3D && !!round && !modelTrees();  // modelTrees: the course's own 3D trees (js/model.js)
   map.setLayoutProperty('trees', 'visibility', on ? 'visible' : 'none');
   const tc = treeColor(), k = JSON.stringify(tc);
   if (k !== treeColorNow) { treeColorNow = k; map.setPaintProperty('trees', 'fill-extrusion-color', tc); }

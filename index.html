@@ -28,10 +28,11 @@
     <button class="ic" id="nextHole" aria-label="次のホール"><svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l8 9-8 9"/></svg></button>
   </div>
   <div class="mid">
-    <div class="holeline"><span><small>HOLE</small><b id="hNo">1</b></span><span><small>PAR</small><b id="hPar">4</b></span></div>
+    <div class="holeline"><span><small>HOLE</small><b id="hNo">1</b></span><span><small>PAR</small><b id="hPar">4</b></span><span id="hYd" hidden><small>公式</small><b id="hYdV"></b></span></div>
     <div class="dist"><span class="nv"><span class="num" id="dNum">—</span><span class="unit">Y</span></span><span class="lab" id="dLab">ピンまで</span></div>
   </div>
   <div class="sub" id="dSub"></div>
+  <div class="gpick lseg" id="gPick" role="group" aria-label="今日のグリーン" hidden><button data-v="">当日未確定</button><button data-v="L">左グリーン</button><button data-v="R">右グリーン</button></div>
 </div>
 <!-- opened in a browser (not the home-screen app): ask to add it to the home screen (js/offline.js) -->
 <div class="a2hs" id="a2hs" role="dialog" aria-labelledby="a2hsT" hidden>
@@ -131,7 +132,8 @@
     </div>
 
     <div class="grp wipe" data-show="solo org"><button class="mrow danger" id="wipeBtn">このコースの登録を消す</button></div>
-    <p class="grp-f credit">出典：地理院タイル（国土地理院）</p>
+    <p class="grp-f credit">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>（国土地理院）</p>
+    <p class="grp-f credit" id="mCredit" hidden></p>
   </div>
 
   <div class="mbody" id="mMore" hidden>
@@ -175,6 +177,8 @@
   </div>
 
   <div class="mbody" id="mJump" hidden>
+    <div class="grp-t">登録済みのコース（選ぶだけで使えます）</div>
+    <div class="grp" id="preList"></div>
     <div class="grp-t">これまでのコース</div>
     <div class="grp" id="libList"></div>
     <p class="grp-f" id="libNone">まだありません。コースを登録して確定すると、ここに残ります。</p>
@@ -269,6 +273,7 @@
     <div class="grp-t">1. ゴルフ場を探す</div>
     <div class="grp">
       <div class="mrow srch"><input type="search" id="rgQ" maxlength="60" placeholder="ゴルフ場の名前（例：○○カントリー）" enterkeyhint="search" aria-label="ゴルフ場の名前"><button class="mbtn" id="rgGo">検索</button></div>
+      <div id="rgPre"></div>
       <div id="rgList"></div>
       <button class="mrow center small" id="rgGsi" hidden>見つからないとき：国土地理院の地名検索で探す</button>
     </div>
@@ -397,6 +402,7 @@
     <p class="oblead">コースの距離を見ながら、みんなのスコアを集められます。</p>
     <h2 id="obT">はじめにコースを登録します</h2>
     <p>ゴルフ場の名前で探して、1番ホールから順にグリーンとティーを地図でタップしていきます（約10分）。パー・HDCP・ヤードは、スコアカードから作ったJSONでまとめて入れられます。一度登録すれば次から使えます。</p>
+    <div id="obPre"></div>
     <div class="row"><button class="btn primary" id="obStart">登録を始める</button><button class="btn" id="obLater">あとで</button></div>
   </div>
 </div>
@@ -449,6 +455,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="js/state.js"></script>
 <script src="js/geo.js"></script>
+<script src="js/presets.js"></script>
 <script src="js/tiles.js"></script>
 <script src="js/map.js"></script>
 <script src="js/hud.js"></script>
@@ -457,6 +464,7 @@
 <script src="js/look.js"></script>
 <script src="js/art.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/model.js"></script>
 <script src="js/view.js"></script>
 <script src="js/course.js"></script>
 <script src="js/cardjson.js"></script>

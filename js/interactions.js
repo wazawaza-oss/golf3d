@@ -87,7 +87,7 @@ function goHole(n) {
 const PLAY_GREEN = 40, PLAY_TEE = 50;  // metres
 const playNo = () => S.round.play || N;  // before the first GPS fix: the hole on screen
 const onPlay = () => !!S.me && !inSetup() && N === playNo();
-const playPin = n => S.round.pins[n] || compPin(n) || playHoles()[n - 1].green;
+const playPin = n => S.round.pins[n] || compPin(n) || sideLL(n) || playHoles()[n - 1].green;
 function setPlay(n) {
   S.round.play = n; S.round.green = false; saveRound(); refresh();
   toast(`${n}番をプレー中にしました`);
@@ -96,7 +96,7 @@ function followPlay() {
   if (!S.me || inSetup()) return;
   if (!S.round.play) { S.round.play = N; S.round.green = false; saveRound(); }
   const p = S.round.play, holes = playHoles(), h = holes[p - 1];
-  if (!S.round.green && registered(h) && Math.min(distM(S.me.ll, playPin(p)), distM(S.me.ll, h.green)) <= PLAY_GREEN) { S.round.green = true; saveRound(); }
+  if (!S.round.green && registered(h) && Math.min(...[playPin(p), h.green, ...((presetHole(h) || {}).greens || []).map(g => g.ll)].map(q => distM(S.me.ll, q))) <= PLAY_GREEN) { S.round.green = true; saveRound(); }
   const who = me(), scored = !!who && strokesOf(who)[p - 1] != null;
   if (!S.round.green && !scored) return;
   const q = p % ROUND + 1, nh = holes[q - 1];

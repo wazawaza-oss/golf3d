@@ -28,6 +28,7 @@
 </script>
 <script src="../js/state.js"></script>
 <script src="../js/geo.js"></script>
+<script src="../js/presets.js"></script>
 <script src="../js/cardjson.js"></script>
 </head>
 <body>
@@ -189,6 +190,18 @@ for (let i = 0; i < 35; i++) { S.course = toCourse(JSON.parse(JSON.stringify(pn)
 check('一覧：30コースまで（古いものから消える）', lib().length === 30 && lib()[0].name === 'GC34' && !lib().some(e => e.name === keep0.name));
 check('一覧：入っているコースは読み込める形', lib().every(e => toCourse(e.course)));
 S.course = keep0;
+
+/* ready-made course: 箱根園 (js/presets.js) */
+{
+  const p = PRESETS[0], c = presetCourse(p), hs = c.nines.flatMap(x => x.holes), sum = f => hs.reduce((a, h) => a + f(h), 0);
+  check('箱根園：OUT・INの18ホール、ティーとグリーンが全部入っている', c.nines.map(x => x.name).join() === 'OUT,IN' && hs.length === 18 && hs.every(h => h.tee && h.green));
+  check('箱根園：Par71、レギュラー5,518Y、プリンス4,311Y', sum(h => h.par) === 71 && sum(h => h.yd.white) === 5518 && sum(h => h.yd.red) === 4311);
+  check('箱根園：HDCPは1〜18が1つずつ', hs.map(h => h.hdcp).sort((a, b) => a - b).join() === Array.from({ length: 18 }, (_, i) => i + 1).join());
+  check('箱根園：保存して読み直しても同じ', JSON.stringify(toCourse(JSON.parse(JSON.stringify(c))).nines) === JSON.stringify(toCourse(c).nines));
+  check('箱根園：どのホールかが位置だけで分かる（コンペの参加者用）', hs.every((h, i) => (presetHole({ par: h.par, tee: h.tee, green: h.green }) || {}).no === i + 1));
+  check('箱根園：8番と13番のティーは公式と3Y以内', [7, 12].every(i => Math.abs(yards(hs[i].tee, hs[i].green) - hs[i].yd.white) <= 3));
+  check('ほかのコースは箱根園と見なさない', !presetHole({ par: 4, tee: [140.198, 35.315], green: [140.199, 35.318] }));
+}
 
 /* show the results */
 const bad = results.filter(r => !r.ok).length;
