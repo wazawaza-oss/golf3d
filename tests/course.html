@@ -199,7 +199,7 @@ S.course = keep0;
   check('箱根園：HDCPは1〜18が1つずつ', hs.map(h => h.hdcp).sort((a, b) => a - b).join() === Array.from({ length: 18 }, (_, i) => i + 1).join());
   check('箱根園：保存して読み直しても同じ', JSON.stringify(toCourse(JSON.parse(JSON.stringify(c))).nines) === JSON.stringify(toCourse(c).nines));
   check('箱根園：どのホールかが位置だけで分かる（コンペの参加者用）', hs.every((h, i) => (presetHole({ par: h.par, tee: h.tee, green: h.green }) || {}).no === i + 1));
-  check('箱根園：8番と13番のティーは公式と3Y以内', [7, 12].every(i => Math.abs(yards(hs[i].tee, hs[i].green) - hs[i].yd.white) <= 3));
+  check('箱根園：8番と13番のティーは公式と3Y以内（曲がりの分を足した、アプリに出る値）', [7, 12].every(i => Math.abs(yards(hs[i].tee, hs[i].green) + presetHole(hs[i]).greens.find(g => distM(g.ll, hs[i].green) < 1).bend - hs[i].yd.white) <= 3));
   check('ほかのコースは箱根園と見なさない', !presetHole({ par: 4, tee: [140.198, 35.315], green: [140.199, 35.318] }));
 }
 
