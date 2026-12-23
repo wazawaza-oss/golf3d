@@ -25,7 +25,7 @@ const ART_COURSES = [
     mb: { aerial: 3.1, flat: .3, navi: .8, pixel: .5 },
     ver: { aerial: 2, flat: 2, navi: 3, pixel: 2 },  // bump when a design's tiles are re-made: the tile cache keeps files by address, so old ones would stay
     credit: 'コース図：地理院タイル（全国最新写真）と GreenOn のコース図をもとに作図／© OpenStreetMap contributors (ODbL)' },
-  { id: 'hakone-en', name: '箱根園ゴルフ場', dir: 'art/hakone-en/', model: true, ver: 1,  // ver: bump when the files are re-made
+  { id: 'hakone-en', name: '箱根園ゴルフ場', dir: 'art/hakone-en/', model: true, ver: 2,  // ver: bump when the files are re-made
     box: [139.0125, 35.2055, 139.0295, 35.2175],
     text: { aerial: '航空写真の上に、フェアウェイ・グリーン・バンカー・カート道の色を薄く重ねます' },
     credit: PRESETS[0].credit },
@@ -68,7 +68,8 @@ function artSync() {
 }
 // the tiles of the design in use, for マップを端末に保存 (only that one: after switching, settings says 未保存 again)
 function artSaveList(hs = comp ? playHoles() : allHoles()) {
-  const c = artCourse(), id = artChoice(c); if (!c || id === 'off') return [];
+  const c = artCourse(), id = artChoice(c); if (c && c.model && id === 'off') return [modelURL(c, MODEL_TREES)];
+  if (!c || id === 'off') return [];
   if (c.model) return modelSaveList(c, hs);  // the same files for every design
   const [w, s, e, n] = c.box, out = [];
   for (let z = c.minzoom; z <= c.maxzoom; z++) {

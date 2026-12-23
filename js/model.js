@@ -33,6 +33,7 @@ const MODEL_CAPS = 6;
 const modelURL = (c, f) => new URL(`${c.dir}model/${f}?v=${c.ver}`, location.href).href;
 const modelLib = () => new URL('js/vendor/three-app.min.js?v=1', location.href).href;
 const holeFile = no => `h${String(no).padStart(2, '0')}.glb`;
+const MODEL_TREES = 'trees.bin';  // tree spots for the designs without `tree` here (js/scene.js draws them)
 const MODEL_COMMON = ['common.glb', 'trees.glb', 'trees.webp', 'greens.json'];
 
 let mdl = null;            // what is built: { c, three objects…, holes: Map no → group | 'busy' | 'none' }
@@ -75,11 +76,26 @@ async function modelBuild() {
 }
 addEventListener('online', () => { mdlFail = 0; if (mapReady) refresh(); });
 
+/* metres east / south of the club's centre → the map's Mercator square, by the true size of a degree there (WGS84) */
+function modelFrame(preset) {
+  const la = rad(preset.center[1]), w = Math.sqrt(1 - .00669438002 * Math.sin(la) ** 2), nr = 6378137 / w, mr = 6378137 * (1 - .00669438002) / w ** 3;
+  return { kx: 1 / (2 * Math.PI * nr * Math.cos(la)), ky: 1 / (2 * Math.PI * mr * Math.cos(la)), ox: lng2x(preset.center[0], 0), oy: lat2y(preset.center[1], 0) };
+}
+/* the course's checked trees (none on fairways, greens, tees, paths or ponds, except big ones seen in the photo) as js/scene.js
+   wants them: [[lng, lat], radius, turn, height, colour]; none when the file cannot be read: never trees nobody checked */
+async function modelTreeSpots(c) {
+  try {
+    const { kx, ky, ox, oy } = modelFrame(PRESETS.find(p => p.id === c.id)), a = new Int16Array(await (await modelBytes(c, MODEL_TREES)).arrayBuffer()), out = [];
+    for (let i = 0; i < a.length; i += 4) {
+      const h = a[i + 2] / 10, x = ox + a[i] / 10 * kx, y = oy - a[i + 1] / 10 * ky;
+      out.push([[x * 360 - 180, deg(Math.atan(Math.sinh(Math.PI * (1 - 2 * y))))], h * (a[i + 3] ? .24 : .38), hash(a[i], a[i + 1], 5) * Math.PI, h, Math.floor(hash(a[i], a[i + 1], 6) * TREE_COLORS.length)]);
+    }
+    mdlTold.delete('trees'); return out;
+  } catch (e) { modelTell('trees', '木のデータを読み込めないため、木を表示していません。電波の良い所で開き直してください'); return []; }
+}
 function modelMake(c, T, parse, ground, treeSrc, atlas, outline) {
   const preset = PRESETS.find(p => p.id === c.id), V4 = () => new T.Vector4(), lin = h => new T.Color().setHex(parseInt(h.slice(1), 16), T.LinearSRGBColorSpace);
-  /* metres east / up / south of the club's centre → the map's Mercator square, by the true size of a degree there (WGS84) */
-  const la = rad(preset.center[1]), w = Math.sqrt(1 - .00669438002 * Math.sin(la) ** 2), nr = 6378137 / w, mr = 6378137 * (1 - .00669438002) / w ** 3;
-  const kx = 1 / (2 * Math.PI * nr * Math.cos(la)), ky = 1 / (2 * Math.PI * mr * Math.cos(la)), ox = lng2x(preset.center[0], 0), oy = lat2y(preset.center[1], 0);
+  const { kx, ky, ox, oy } = modelFrame(preset);
   const local = p => [(lng2x(p[0], 0) - ox) / kx, (lat2y(p[1], 0) - oy) / ky];  // [lng, lat] → [east, south]
   const U = { uCam: { value: new T.Vector3() }, uRight: { value: new T.Vector3(1, 0, 0) }, uEx: { value: 1 }, uY: { value: 1 }, uFlat: { value: 0 }, uShade: { value: 1 }, uPatch: { value: 1 }, uTree: { value: new T.Vector2(1, 1) },
     uCut: { value: Array.from({ length: 8 }, () => new T.Vector2()) }, uCutN: { value: 0 }, uCutR: { value: 60 },
@@ -134,8 +150,9 @@ void main(){if(uOuter>.5&&uCutN>0){float d=1e9;for(int i=0;i<7;i++){if(i>=uCutN-
 
   /* trees: one upright picture each (2D: a round top seen from above), 9,600 in one draw */
   let spots = null; treeSrc.updateMatrixWorld(true); treeSrc.traverse(o => { if (o.isPoints) spots = o; });
-  const pos = spots.geometry.attributes.position, info = spots.geometry.attributes._tree, nT = pos.count, iP = new Float32Array(nT * 4), iQ = new Float32Array(nT * 2), v = new T.Vector3();
-  for (let i = 0; i < nT; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(spots.matrixWorld); iP.set([v.x, v.y, v.z, info.getX(i) / 10], i * 4); iQ.set([info.getY(i), (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1], i * 2); }
+  const pos = spots.geometry.attributes.position, info = spots.geometry.attributes._tree,  // height × 10, where it comes from, kind (1 = fir)
+    nT = pos.count, iP = new Float32Array(nT * 4), iQ = new Float32Array(nT * 2), v = new T.Vector3();
+  for (let i = 0; i < nT; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(spots.matrixWorld); iP.set([v.x, v.y, v.z, info.getX(i) / 10], i * 4); iQ.set([info.getZ(i), (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1], i * 2); }
   const quad = new T.InstancedBufferGeometry();
   quad.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
   quad.setAttribute('iP', new T.InstancedBufferAttribute(iP, 4)); quad.setAttribute('iQ', new T.InstancedBufferAttribute(iQ, 2)); quad.instanceCount = nT;
@@ -259,5 +276,5 @@ function modelGroundWait(up) {  // called for every picture drawn in 3D: still n
   }, 6000);
 }
 // files for マップを端末に保存: the shared ones and the holes asked for
-const modelSaveList = (c, hs) => [modelLib(), ...MODEL_COMMON.map(f => modelURL(c, f)), ...[...new Set(hs.map(presetHole).filter(Boolean).map(q => q.no))].map(no => modelURL(c, holeFile(no)))];
+const modelSaveList = (c, hs) => [modelLib(), ...[...MODEL_COMMON, MODEL_TREES].map(f => modelURL(c, f)), ...[...new Set(hs.map(presetHole).filter(Boolean).map(q => q.no))].map(no => modelURL(c, holeFile(no)))];
 const modelFileBytes = url => /three-app/.test(url) ? 660000 : /\/model\/h\d\d/.test(url) ? 53000 : /\/model\/common/.test(url) ? 350000 : /\/model\//.test(url) ? 26000 : 0;  // about, for the size shown before saving

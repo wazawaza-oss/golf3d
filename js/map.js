@@ -71,8 +71,8 @@ const M = {
     '<path d="M28 3L51 13L28 23Z" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="6" stroke-linejoin="round"/>' +
     '<path d="M28 3L51 13L28 23Z" fill="#ff2bd6" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>' }), anchor: 'bottom' }),
   me: new maplibregl.Marker({ element: mkEl('me') }),
-  // a hole with two greens, none chosen yet: a label on each; a tap chooses it (js/hud.js)
-  gL: new maplibregl.Marker({ element: mkEl('side2', '左？') }), gR: new maplibregl.Marker({ element: mkEl('side2', '右？') }),
+  // a hole with two greens, none chosen yet: a small label just outside each (js/hud.js); the buttons under the distance panel choose
+  gL: new maplibregl.Marker({ element: mkEl('side2', '左') }), gR: new maplibregl.Marker({ element: mkEl('side2', '右') }),
 };
 // measuring marks (yellow diamonds): up to two, both draggable in 2D and 3D; S.tap holds their positions in tap order
 const TM = [0, 1].map(i => {
