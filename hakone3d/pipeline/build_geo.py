@@ -59,30 +59,34 @@ for k,g in lay: L[k]=shapely.make_valid(g.difference(used)); used=used.union(g)
 def shade(xy):  # 樹木の柔らかい影（焼き込み）
     d,i=TT.query(xy+SUN[:2]/SUN[2]*5,k=1); return np.clip(d/7,0,1)*.28+.72
 def polys(g): return [p for p in getattr(g,'geoms',[g]) if p.geom_type=='Polygon' and p.area>.02] if not g.is_empty else []
-# --- 樹木 ---  src 0:OSMの森林・藪の範囲内(位置は任意) 1:OSMの単木 2:ホール間の推定配置 3:航空写真から検出
+# --- 樹木 ---  置くのは、(0)コースの外のOSMの森林の中 (3)コース内のOSMの森林・藪の中で写真にも木が写る所 (4)写真で樹冠と影を1本ずつ目で確かめた木 だけ
+# (0)(3)は、枝先がプレー区域から MARGIN 以上離れるもの。どちらとも言えない所には置かない
 from scipy.spatial import cKDTree
-pt=[]
+pt=[]; MARGIN=3.; crown=lambda h,c:h*(.27 if c else .43)      # 絵の枝先までの半径（木の絵の幅から。viewer / アプリとも同じ絵）
+play=U([L[k] for k in('fairway','green','tee','bunker')]); hard=U([L['path'],L['road'],L['water']]); lane=U([h['line'].buffer(12) for h in hol.values()])
+for g in(play,hard,lane): shapely.prepare(g)
+def far(x,y,h,c):
+    q=Point(x,y); return play.distance(q)>=crown(h,c)+MARGIN and hard.distance(q)>=MARGIN and lane.distance(q)>0
 def scatter(area,sp,src,h):
     x0,y0,x1,y1=area.bounds; X,Y=np.meshgrid(np.arange(x0,x1,sp),np.arange(y0,y1,sp)); q=np.stack([X.ravel(),Y.ravel()],-1)+rng.uniform(-.42,.42,(X.size,2))*sp
     q=q[shapely.contains_xy(area,q[:,0],q[:,1])]
-    for p in q: pt.append((*p,rng.uniform(*h),src,int(rng.random()<.42)))
-keep=U([L['fairway'].buffer(9),L['green'].buffer(13),L['tee'].buffer(8),L['bunker'].buffer(8),L['path'].buffer(3),L['road'].buffer(4),L['water'].buffer(4)])
-corr=U([h['line'].buffer(20) for h in hol.values()])
+    for p in q:
+        t=(*p,rng.uniform(*h),src,int(rng.random()<.42))
+        if far(t[0],t[1],t[2],t[4]): pt.append(t)
 wood=U([f['g'] for f in sel(['wood','forest'],Point(0,0).buffer(1300))]); scr=U([f['g'] for f in sel(['scrub'])])
-allow=wood.difference(U([keep,corr]))
-import os
-photo=json.load(open('data/trees_photo.json')) if os.path.exists('data/trees_photo.json') else None
-inn=course.buffer(4) if photo else Polygon()      # コース内は写真から拾った位置だけを使う
-allow=allow.difference(inn)
+sure=U([wood,scr]).buffer(-2); allow=wood.buffer(-2).difference(course.buffer(4))
 scatter(allow.intersection(course.buffer(70)),8.5,0,(9,17))
 scatter(allow.intersection(course.buffer(260)).difference(course.buffer(70)),15,0,(10,18))
 scatter(allow.intersection(Point(0,0).buffer(1250)).difference(course.buffer(260)),27,0,(12,20))
-if photo: pt+=[(x,y,h,3,c) for x,y,h,c in photo]
-else:
-    scatter(scr.difference(U([keep,corr])).intersection(course),13,0,(3.5,7))
-    for f in F:
-        if f['cls']=='tree' and f['g'].geom_type=='Point' and f['g'].intersects(near): pt.append((f['g'].x,f['g'].y,12,1,0))
-    scatter(course.buffer(-3).difference(U([keep,U([h['line'].buffer(27) for h in hol.values()]),wood,scr])),15,2,(7,13))
+photo=json.load(open('data/trees_photo.json')); pt+=[(x,y,h,3,c) for x,y,h,c in photo if sure.contains(Point(x,y)) and far(x,y,h,c)]
+nc=0
+for x,y,d,c in json.load(open('data/trees_confirmed.json')):   # 確かめた木は1本ずつ、樹冠の大きさも写真から。フェアウェイの中でも置くが、グリーン・ティー・バンカー・道・池の上には置かない
+    if d<8: continue      # コース内は大木だけ（小さい木はホールが見えにくくなる）
+    q=Point(x,y)
+    if U([L['green'],L['tee'],L['bunker'],L['water']]).distance(q)<1.5 or L['path'].distance(q)<1: print('確認済みだが置かない',x,y,d,[k for k in L if L[k].distance(q)<1.5]); continue
+    if any(np.hypot(x-t[0],y-t[1])<4 for t in pt if t[3]==4): continue
+    pt=[t for t in pt if np.hypot(x-t[0],y-t[1])>4]; pt.append((x,y,min(24.,d/(.48 if c else .77)),4,c)); nc+=1
+print('木: 森林',sum(t[3]==0 for t in pt),'藪・林(写真)',sum(t[3]==3 for t in pt),'/',len(photo),'確認済み',nc)
 T=np.array(pt); TT=cKDTree(T[:,:2])
 tz=H(T[:,0],T[:,1])
 json.dump([[round(v,2) for v in(a[0],a[1],z,a[2])]+[int(a[3]),int(a[4])] for a,z in zip(T,tz)],open('build/trees.json','w'))
@@ -163,7 +167,7 @@ for n,h in hol.items():
 for r in rep: print(*r)
 ctx=box(-1300,-1300,1300,1300).intersection(Point(0,0).buffer(1300,quad_segs=24))
 print('context pts',mesh(ctx,'context',22,11,7))
-print('trees',len(T),{s:int((T[:,3]==s).sum()) for s in(0,1,2,3)},'DEM',SRC)
+print('trees',len(T),{s:int((T[:,3]==s).sum()) for s in(0,1,2,3,4)},'DEM',SRC)
 # --- 遠景 ---
 lake=U([f['g'] for f in F if f['name']=='芦ノ湖' and f['theme']=='water']).simplify(6)
 ll=inv(*lake.representative_point().coords[0]); 

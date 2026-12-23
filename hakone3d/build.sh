@@ -8,4 +8,4 @@ $PY pipeline/build_geo.py > build/geo.log
 node pipeline/export.mjs | grep -v prune > build/export.log
 [ -f dist/common/clouds.webp ] || $PY pipeline/make_clouds.py
 [ -f dist/common/tree_atlas.webp ] || { node pipeline/bake_atlas.mjs; $PY pipeline/atlas_webp.py; }
-node pipeline/dump.mjs; $PY pipeline/verify.py
+$PY pipeline/verify_trees.py; node pipeline/dump.mjs; $PY pipeline/verify.py

@@ -1,11 +1,11 @@
 {
  "dem": "gsi",
- "commonBytes": 622503,
- "holesBytes": 967884,
+ "commonBytes": 612011,
+ "holesBytes": 935833,
  "holes": [
   {
    "hole": 1,
-   "kb": 47.3,
+   "kb": 45.9,
    "planMaxM": 0.008,
    "llMaxM": 0.005,
    "zVertMaxM": 0.003,
@@ -40,7 +40,7 @@
   },
   {
    "hole": 2,
-   "kb": 35.8,
+   "kb": 34.5,
    "planMaxM": 0.007,
    "llMaxM": 0.004,
    "zVertMaxM": 0.002,
@@ -75,7 +75,7 @@
   },
   {
    "hole": 3,
-   "kb": 49.8,
+   "kb": 48.3,
    "planMaxM": 0.007,
    "llMaxM": 0.005,
    "zVertMaxM": 0.004,
@@ -116,7 +116,7 @@
   },
   {
    "hole": 4,
-   "kb": 64.8,
+   "kb": 62.0,
    "planMaxM": 0.008,
    "llMaxM": 0.005,
    "zVertMaxM": 0.005,
@@ -151,7 +151,7 @@
   },
   {
    "hole": 5,
-   "kb": 65.0,
+   "kb": 62.9,
    "planMaxM": 0.008,
    "llMaxM": 0.005,
    "zVertMaxM": 0.006,
@@ -186,7 +186,7 @@
   },
   {
    "hole": 6,
-   "kb": 58.8,
+   "kb": 56.9,
    "planMaxM": 0.009,
    "llMaxM": 0.005,
    "zVertMaxM": 0.005,
@@ -221,7 +221,7 @@
   },
   {
    "hole": 7,
-   "kb": 49.5,
+   "kb": 48.4,
    "planMaxM": 0.009,
    "llMaxM": 0.007,
    "zVertMaxM": 0.005,
@@ -262,7 +262,7 @@
   },
   {
    "hole": 8,
-   "kb": 45.0,
+   "kb": 42.2,
    "planMaxM": 0.008,
    "llMaxM": 0.006,
    "zVertMaxM": 0.003,
@@ -303,7 +303,7 @@
   },
   {
    "hole": 9,
-   "kb": 51.3,
+   "kb": 49.3,
    "planMaxM": 0.009,
    "llMaxM": 0.006,
    "zVertMaxM": 0.006,
@@ -346,7 +346,7 @@
   },
   {
    "hole": 10,
-   "kb": 54.9,
+   "kb": 53.2,
    "planMaxM": 0.008,
    "llMaxM": 0.005,
    "zVertMaxM": 0.004,
@@ -387,7 +387,7 @@
   },
   {
    "hole": 11,
-   "kb": 59.5,
+   "kb": 57.0,
    "planMaxM": 0.008,
    "llMaxM": 0.006,
    "zVertMaxM": 0.005,
@@ -422,7 +422,7 @@
   },
   {
    "hole": 12,
-   "kb": 49.8,
+   "kb": 48.9,
    "planMaxM": 0.006,
    "llMaxM": 0.005,
    "zVertMaxM": 0.003,
@@ -457,7 +457,7 @@
   },
   {
    "hole": 13,
-   "kb": 62.3,
+   "kb": 60.3,
    "planMaxM": 0.009,
    "llMaxM": 0.005,
    "zVertMaxM": 0.005,
@@ -492,7 +492,7 @@
   },
   {
    "hole": 14,
-   "kb": 50.2,
+   "kb": 48.0,
    "planMaxM": 0.008,
    "llMaxM": 0.007,
    "zVertMaxM": 0.004,
@@ -527,7 +527,7 @@
   },
   {
    "hole": 15,
-   "kb": 38.1,
+   "kb": 37.2,
    "planMaxM": 0.006,
    "llMaxM": 0.005,
    "zVertMaxM": 0.003,
@@ -562,7 +562,7 @@
   },
   {
    "hole": 16,
-   "kb": 53.1,
+   "kb": 52.2,
    "planMaxM": 0.007,
    "llMaxM": 0.006,
    "zVertMaxM": 0.004,
@@ -599,7 +599,7 @@
   },
   {
    "hole": 17,
-   "kb": 57.2,
+   "kb": 55.0,
    "planMaxM": 0.009,
    "llMaxM": 0.005,
    "zVertMaxM": 0.005,
@@ -634,7 +634,7 @@
   },
   {
    "hole": 18,
-   "kb": 52.8,
+   "kb": 51.7,
    "planMaxM": 0.009,
    "llMaxM": 0.005,
    "zVertMaxM": 0.005,
