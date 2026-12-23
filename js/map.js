@@ -71,6 +71,8 @@ const M = {
     '<path d="M28 3L51 13L28 23Z" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="6" stroke-linejoin="round"/>' +
     '<path d="M28 3L51 13L28 23Z" fill="#ff2bd6" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>' }), anchor: 'bottom' }),
   me: new maplibregl.Marker({ element: mkEl('me') }),
+  // a hole with two greens, none chosen yet: a label on each; a tap chooses it (js/hud.js)
+  gL: new maplibregl.Marker({ element: mkEl('side2', '左？') }), gR: new maplibregl.Marker({ element: mkEl('side2', '右？') }),
 };
 // measuring marks (yellow diamonds): up to two, both draggable in 2D and 3D; S.tap holds their positions in tap order
 const TM = [0, 1].map(i => {
@@ -121,7 +123,7 @@ map.on('load', () => {
   mapReady = true; lookPaint();  // the chosen line colours (js/look.js)
   refresh();
   if (registered(hole())) { camera(S.view, 0); if (S.prefs.is3D) { set3D(true); refresh(); } }  // as left last time: aimed flat first, then 3D over the hole
-  else if (obDue() && !comp && !wantJoin) $('onboard').hidden = false;  // nor someone opening the organizer's app link (js/roster.js)  // a competition's player gets the course from the organizer
+  else if (obDue() && !comp && !wantJoin) onboardShow();  // nor someone opening the organizer's app link (js/roster.js)  // a competition's player gets the course from the organizer
 });
 
 /* camera presets per hole */
@@ -129,10 +131,10 @@ let camTok = 0;
 map.on('movestart', e => { if (e.originalEvent) camTok++; });  // user gesture cancels a pending re-aim
 function camera(view, duration = 900, settle = true) {
   const h = hole(); if (!registered(h) || inSetup()) return;  // the guide aims the map itself (js/guide.js)
-  const t = roundTee();  // today's tee, if moved
-  const len = Math.max(60, distM(t, h.green)), brg = bearing(t, h.green);
+  const t = roundTee(), g = greenLL();  // today's tee, if moved; the green in use
+  const len = Math.max(60, distM(t, g)), brg = bearing(t, g);
   const el = map.getContainer(), H = el.clientHeight || 700;
-  const lat = (t[1] + h.green[1]) / 2;
+  const lat = (t[1] + g[1]) / 2;
   const base = Math.log2(156543.03 * Math.cos(rad(lat)) * (H * .5) / len);
   const pitch3 = S.is3D;
   // flat views: tee to green fits between the distance panel and the bottom buttons, centred in that band
@@ -140,16 +142,17 @@ function camera(view, duration = 900, settle = true) {
   // with 表示の設定 open (js/view.js) the map shows only above the sheet, and the panels are put away: aim into that part
   const pk = typeof viewPeekBox === 'function' && viewPeekBox();
   const top = (pk ? pk.top : document.querySelector('.hud').getBoundingClientRect().bottom) + 44, low = pk ? pk.low : $('dock').hidden ? innerHeight : $('dock').getBoundingClientRect().top;
-  const band = Math.max(200, low - top), flat = Math.log2(78271.5 * Math.cos(rad(lat)) * band * .86 / len), mid = [0, Math.round((top + low) / 2 - H / 2)];
+  const band = Math.max(200, low - top), off = twoSide(t, g), W = el.clientWidth || innerWidth,
+    flat = Math.min(Math.log2(78271.5 * Math.cos(rad(lat)) * band * .86 / len), off ? Math.log2(78271.5 * Math.cos(rad(lat)) * (W / 2 - 80) / off) : 30), mid = [0, Math.round((top + low) / 2 - H / 2)];
   let opt;
-  if (view === 'top') opt = { center: lerpLL(t, h.green, .5), bearing: brg, pitch: 0, zoom: flat, offset: mid };
-  else if (!pitch3) opt = { center: lerpLL(t, h.green, .5), bearing: view === 'green' ? (brg + 180) % 360 : brg, pitch: 0, zoom: flat, offset: mid };
+  if (view === 'top') opt = { center: lerpLL(t, g, .5), bearing: brg, pitch: 0, zoom: flat, offset: mid };
+  else if (!pitch3) opt = { center: lerpLL(t, g, .5), bearing: view === 'green' ? (brg + 180) % 360 : brg, pitch: 0, zoom: flat, offset: mid };
   // 3D: a view over the whole hole and the ground round it (the trees beside it, what lies past the green), not
   // just tee to pin: those points and some around them fit in the same band as the flat views, a little tilted
   // (with 表示の設定 open the map's own centre moves up into the part above the sheet, so the tilt looks right there)
-  else opt = fitCam({ center: lerpLL(t, h.green, .5), bearing: view === 'green' ? (brg + 180) % 360 : brg, pitch: CAM_PITCH, zoom: base,
+  else opt = fitCam({ center: lerpLL(t, g, .5), bearing: view === 'green' ? (brg + 180) % 360 : brg, pitch: CAM_PITCH, zoom: base,
     padding: { top: 0, bottom: pk ? Math.max(0, H - pk.low) : 0, left: 0, right: 0 } },
-    [t, h.green, pinLL(), ...holeAround(t, h.green, view === 'green')], { top: top + 8, bottom: low - 14, left: 24, right: (el.clientWidth || innerWidth) - 24 });
+    [t, g, pinLL(), ...(undecided() ? [twoGreens().L.ll, twoGreens().R.ll] : []), ...holeAround(t, g, view === 'green')], { top: top + 8, bottom: low - 14, left: 24, right: (el.clientWidth || innerWidth) - 24 });
   // freezeElevation: MapLibre then reads the ground height again when the move ends; without it the height stays
   // frozen at whatever it was (0 m on a hill course), the camera sits inside the hillside and the view looks hugely zoomed in
   if (!opt.padding) opt.padding = { top: 0, bottom: 0, left: 0, right: 0 };  // a padding stays on the map until set again
@@ -157,6 +160,12 @@ function camera(view, duration = 900, settle = true) {
   // in 3D the ground height under the new view is known only after its elevation tiles load;
   // aim again once they have, otherwise the camera can end up inside the hillside (looks hugely zoomed in)
   if (S.is3D && settle) { const tok = ++camTok; map.once('idle', () => { if (S.is3D && tok === camTok) camera(view, 400, false); }); }
+}
+// two greens and none chosen: how far (m) the other one lies to the side of the line tee → green, so both stay on the screen
+function twoSide(t, g) {
+  if (!undecided()) return 0;
+  const { L, R } = twoGreens(), br = bearing(t, g);
+  return Math.max(...[L.ll, R.ll].map(p => Math.abs(distM(t, p) * Math.sin(rad(bearing(t, p) - br)))));
 }
 const CAM_PITCH = 50;  // the 3D tilt for a hole (60 showed little past the green; less looks flat)
 // points round a hole for the 3D view: beyond its far end, a little behind the near end, and out to both sides

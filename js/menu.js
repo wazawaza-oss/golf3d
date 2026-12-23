@@ -19,15 +19,15 @@ $('askNo').onclick = () => $('ask').hidden = true;
 // something to lose when the course or the round's nines change: scores entered or pins placed
 const roundHasData = () => Object.keys(S.round.pins).length > 0 || Object.keys(S.round.tees).length > 0 || Object.values(S.score.strokes).some(a => a && a.some(v => v != null));
 function clearRound() {
-  S.round.pins = {}; S.round.tees = {}; delete S.round.play; delete S.round.green; saveRound();
+  S.round.pins = {}; S.round.tees = {}; S.round.side = {}; delete S.round.play; delete S.round.green; saveRound();
   S.score.strokes = {}; saveScore();
 }
-const OFF_KEY = 'golf3d.offline';  // { sig, at, art, fail, none } of the course whose map was last saved (js/offline.js)
+const OFF_KEY = 'golf3d.offline';  // { sig, at, art, fail, none, part } of the course whose map was last saved (js/offline.js)
 const courseSig = () => JSON.stringify((comp ? playHoles() : allHoles()).map(h => [h.tee, h.green]));
-const offArtKey = () => { const c = artCourse(), id = artChoice(); return c && id !== 'off' ? `${c.id}:${id}:${(c.ver && c.ver[id]) || 0}` : ''; };
+const offArtKey = () => { const c = artCourse(), id = artChoice(c); return !c || id === 'off' ? '' : c.model ? `${c.id}:model:${c.ver}` : `${c.id}:${id}:${(c.ver && c.ver[id]) || 0}`; };
 // this course's record, if the design now in use is in it (records from before 2026-12-18 saved every design)
 const offRec = () => { const o = loadJSON(OFF_KEY), k = offArtKey(); return o && o.sig === courseSig() && (!k || o.art === undefined || o.art === k) ? o : null; };
-const offSaved = () => { const o = offRec(); return !!o && !o.fail; };
+const offSaved = () => { const o = offRec(); return !!o && !o.fail && !o.part; };
 let offState = null;  // { pct } while the map is being saved
 const M_TITLE = { mMain: '設定', mJump: 'コースの切り替え', mNine: '回るコースの選択', mTest: 'テスト用の機能', mMore: '詳細設定' };
 const M_RENDER = { mMain: () => renderMenu(), mNine: () => renderNinePick(), mJump: () => renderLib() };  // redraw a screen when coming back to it
@@ -67,9 +67,9 @@ function renderMenu() {
   // checklist for using it without signal: home screen, map saved (the right side is the state, the row is the button)
   const { list } = offTiles();
   $('ckOffMark').className = 'ck ' + (saved ? 'ok' : 'no');
-  $('ckOffVal').textContent = busy || (saved ? '保存済み' : part ? '一部失敗' : '未保存');
+  $('ckOffVal').textContent = busy || (saved ? '保存済み' : part ? '一部失敗' : rec && rec.part ? `${rec.part}だけ保存済み` : '未保存');
   $('offInfo').textContent = !list.length ? '先にコースを登録してください（登録したホールの周りを保存します）'
-    : saved ? '押すと保存し直します' : part ? `${rec.fail}枚が保存できていません。押すと残りを保存します` : `航空写真と高低差 約${offMB(list)}MB・Wi-Fiのある所で`;
+    : saved ? '押すと保存し直します' : part ? `${rec.fail}枚が保存できていません。押すと残りを保存します` : rec && rec.part ? '押すと残りのハーフも保存します' : `航空写真と高低差${artCourse() && artCourse().model ? '・コースの3D' : ''} 約${offMB(list)}MB・Wi-Fiのある所で`;
   const a2ok = a2.app || !a2.on;  // already in the home-screen app, or a computer (not needed)
   $('ckA2Mark').className = 'ck ' + (a2ok ? 'ok' : 'no');
   $('ckA2Val').textContent = a2.app ? '追加済み' : a2.on ? '未追加' : '不要';
@@ -77,14 +77,15 @@ function renderMenu() {
   $('mvNine').textContent = localNines().map(x => x.name).join(' → ');
   $('mvPlayers').textContent = `${allPlayers().length}人`;
   const handed = comp && comp.role === 'org' ? Object.keys(comp.pins || {}).filter(k => comp.pins[k]).map(k => +k.slice(1)) : [];
-  const pins = new Set(Object.keys(S.round.pins).map(Number).concat(handed)).size, tees = Object.keys(S.round.tees).length;  // yours + handed out
-  $('mvPins').textContent = [pins && `ピン${pins}`, tees && `ティー${tees}`].filter(Boolean).join('・') || 'リセット対象なし'; $('pinReset').disabled = !pins && !tees;
+  const pins = new Set(Object.keys(S.round.pins).map(Number).concat(handed)).size, tees = Object.keys(S.round.tees).length, sides = Object.keys(S.round.side).length;  // yours + handed out
+  $('mvPins').textContent = [pins && `ピン${pins}`, tees && `ティー${tees}`, sides && `左右${sides}`].filter(Boolean).join('・') || 'リセット対象なし'; $('pinReset').disabled = !pins && !tees && !sides;
   $('bElev').setAttribute('aria-checked', !!S.prefs.elev);
   $('bRings').setAttribute('aria-checked', !!S.prefs.rings);
   $('bTrees').setAttribute('aria-checked', treesOn()); $('bFade').setAttribute('aria-checked', fadeOn());
   $('mvDevice').textContent = devName();
   if (typeof viewSummary === 'function') $('mvView').textContent = viewSummary();
   if (typeof renderViewRows === 'function') renderViewRows();
+  const pc = artCourse(); $('mCredit').hidden = !pc; $('mCredit').textContent = pc ? pc.credit : '';
   $('ringsRow').hidden = !S.prefs.rings;  // the strength slider only while the rings are shown
   $('ringsAlpha').value = S.prefs.ringsAlpha; $('ringsVal').textContent = `${S.prefs.ringsAlpha}%`;
   $('exag').value = exag(); $('exagVal').textContent = `×${exag().toFixed(1)}`;
@@ -217,10 +218,10 @@ const snackHide = () => { clearTimeout(snackT); $('snack').hidden = true; };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 })();
 $('pinReset').onclick = () => {
-  const prev = S.round.pins, prevTees = S.round.tees;
+  const prev = S.round.pins, prevTees = S.round.tees, prevSide = S.round.side;
   // the organizer's reset also takes back the pins handed out in the competition (undo puts them back)
   const org = comp && comp.role === 'org', prevComp = org ? comp.pins || {} : null;
   const setCompPins = p => { comp.pins = p; saveComp(); fb().then(f => f.D.set(f.D.ref(f.db, cp('pins')), Object.keys(p).length ? p : null)).catch(() => {}); };
-  S.round.pins = {}; S.round.tees = {}; delete S.round.play; delete S.round.green; saveRound(); if (org) setCompPins({}); refresh(); renderMenu();  // keep the round's front / back nines
-  snack('ピンとティーを登録した位置に戻しました', () => { S.round.pins = prev; S.round.tees = prevTees; saveRound(); if (org && comp) setCompPins(prevComp); refresh(); if (!$('menu').hidden) renderMenu(); });
+  S.round.pins = {}; S.round.tees = {}; S.round.side = {}; delete S.round.play; delete S.round.green; saveRound(); if (org) setCompPins({}); refresh(); renderMenu();  // keep the round's front / back nines
+  snack('ピンとティーを登録した位置に戻しました', () => { S.round.pins = prev; S.round.tees = prevTees; S.round.side = prevSide; saveRound(); if (org && comp) setCompPins(prevComp); refresh(); if (!$('menu').hidden) renderMenu(); });
 };

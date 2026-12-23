@@ -8,8 +8,12 @@ function refresh() {
   $('hNo').textContent = holeNo(); $('hPar').textContent = h.par;
   place(M.tee, setup ? null : tee);
   M.tee.getElement().classList.toggle('moved', !setup && !!S.round.tees[N]);
-  place(M.gc, !setup && hasPin() && h.green ? h.green : null);
-  place(M.pin, setup ? null : pinLL());
+  place(M.gc, !setup && hasPin() && h.green ? greenLL() : null);
+  const two = twoGreens(), open2 = !!two && !two.side;  // two greens, today's not chosen: a label on each instead of the flag
+  place(M.pin, setup || open2 ? null : pinLL());
+  place(M.gL, open2 ? two.L.ll : null); place(M.gR, open2 ? two.R.ll : null);
+  if (open2) { const k = S.view === 'green' ? 1 : -1; M.gL.setOffset([24 * k, 0]); M.gR.setOffset([-24 * k, 0]); }  // side by side, on the side each green is seen
+  renderSide(two);
   place(M.me, S.me && S.me.ll);
   M.me.getElement().classList.toggle('sim', !!(S.me && S.me.src === 'sim'));
   tapDraw();
@@ -24,10 +28,11 @@ function refresh() {
     const f = [], pin = pinLL();
     if (setup) setupNine.forEach(x => { if (registered(x)) f.push(ln(x.tee, x.green, 'setup')); });
     else if (S.tap) { const p = tapLine(); if (p) f.push(p); }  // while marks are up, only their path to the pin
+    else if (open2) { if (!onPlay()) f.push(ln(tee, two.L.ll, 'hole'), ln(tee, two.R.ll, 'hole')); }
     else if (registered(h) && !onPlay()) f.push(ln(tee, pin, 'hole'));  // no line from you to the pin until you tap
     map.getSource('lines').setData(fc(f));
     // rings reach a little past the tee (or the player, if farther)
-    const reach = pin && !setup && S.prefs.rings ? Math.max(tee ? yards(tee, pin) : 0, S.me ? yards(S.me.ll, pin) : 0, 150) + 25 : 0;
+    const reach = pin && !setup && !open2 && S.prefs.rings ? Math.max(tee ? yards(tee, pin) : 0, S.me ? yards(S.me.ll, pin) : 0, 150) + 25 : 0;
     map.getSource('rings').setData(fc(reach ? rings(pin, Math.min(600, reach)) : []));
   }
   // banner (pin / test position; setup has its own controls in the sheet)
@@ -62,6 +67,22 @@ function refresh() {
   netNotice(); applyRoles();
 }
 
+/* a hole with two greens (js/presets.js): 当日未確定 / 左 / 右 under the distance. This phone only, for this round.
+   With a pin placed the green is the one it stands on, so the buttons only show it. */
+function renderSide(g) {
+  const box = $('gPick'); box.hidden = !g; if (!g) return;
+  const pin = hasPin();
+  box.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', (b.dataset.v || null) === g.side); b.disabled = pin; });
+}
+function setSide(v) {
+  if (!twoGreens() || hasPin()) return;
+  if (v) S.round.side[N] = v; else delete S.round.side[N];
+  S.tap = null; saveRound(); refresh();
+  if (S.page === 'map') camera(S.view, 500);
+}
+$('gPick').onclick = e => { const b = e.target.closest('button'); if (b) setSide(b.dataset.v || null); };
+[['gL', 'L'], ['gR', 'R']].forEach(([m, v]) => M[m].getElement().addEventListener('click', e => { e.stopPropagation(); setSide(v); }));
+
 /* crosshair: sits in the middle of the map area left visible between the HUD and the bottom panel */
 const PLACING = ['pin', 'tee', 'me'];  // the guide places by tapping, without the crosshair
 const isPlacing = () => PLACING.includes(S.mode);
@@ -74,7 +95,7 @@ function crossXY() {
 function crossLL() { const p = map.unproject(crossXY()); return [p.lng, p.lat]; }
 function crossLabel() {
   const h = hole(), lab = $('crossLab'); let t = '';
-  if (S.mode === 'pin' && h.green) t = `グリーン中心から ${Math.round(yards(h.green, crossLL()))}Y`;
+  if (S.mode === 'pin' && h.green) t = `グリーン中心から ${Math.round(Math.min(...((twoGreens() || {}).q ? twoGreens().q.greens.map(g => g.ll) : [h.green]).map(g => yards(g, crossLL()))))}Y`;
   else if (S.mode === 'tee' && h.green) t = `${target()}まで ${Math.round(yards(crossLL(), pinLL()))}Y`;
   lab.textContent = t; lab.hidden = !t;
 }
@@ -130,12 +151,43 @@ const fmtElev = (d, y) => {
   span.textContent = Math.abs(d) < .5 ? '高低差なし' : `${d >= 0 ? '↑' : '↓'}${Math.abs(d).toFixed(0)}m ${word}`;
   return [span, `実質${Math.round(y + d / YD)}Y`];  // the pill already separates the two
 };
+/* a hole whose listed yardage is known (js/presets.js): the listed yardage is the big number; what the map measures is
+   small and marked 参考・未照合, with a warning where the two are far apart (GAP yards or more) */
+const GAP = 20, SIDE_NAME = { L: '左', R: '右' };
+const signM = d => Math.abs(d) < .5 ? '±0m' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(0)}m`;
+const upDown = d => Math.abs(d) < .5 ? '高低差なし' : d > 0 ? '打ち上げ' : '打ち下ろし';
+const elevPill = ds => {  // [[side or '', metres], …] → one pill: 「+41m 打ち上げ」, or 「左 +41m・右 +40m 打ち上げ」
+  const w = [...new Set(ds.map(x => upDown(x[1])))], one = ds.length < 2;
+  return el('span', ds[0][1] >= 0 ? 'up' : 'down', one ? (w[0] === '高低差なし' ? w[0] : `${signM(ds[0][1])} ${w[0]}`)
+    : ds.map(([s, d]) => `${SIDE_NAME[s]} ${signM(d)}${w.length > 1 ? ' ' + upDown(d) : ''}`).join('・') + (w.length === 1 ? ' ' + w[0] : ''));
+};
+// ground heights: known for the ready-made tee and greens (no signal needed), else from the elevation tiles
+const groundAt = (q, ll) => { const p = [[q.tee, q.tz], ...q.greens.map(g => [g.ll, g.z])].find(x => distM(x[0], ll) < 1); return p ? p[1] : elevAt(ll); };
+// the greens to measure to: the one in use, or both while today's is not chosen: [[side, position, extra yards along the bend]]
+const aims = q => { const g = twoGreens(); return g && !g.side ? [['L', g.L.ll, g.L.bend], ['R', g.R.ll, g.R.bend]] : [[g ? g.side : '', pinLL(), (g ? g[g.side] : q.greens[0]).bend]]; };
+async function readoutListed(q, tok, sub) {
+  const tee = roundTee(), moved = !!S.round.tees[N], as = aims(q), map = as.map(([, ll, bend]) => Math.round(yards(tee, ll)) + bend);
+  $('dNum').textContent = q.reg; setLab('公式'); $('dLab').append(el('span', 'nw tn', PRESETS[0].teeName));
+  const l1 = el('div', 'l1'), ref = el('span', 'ref');
+  ref.append(`${moved ? '今日のティーから' : '地図では'} ${as.map(([s], i) => `${as.length > 1 ? SIDE_NAME[s] : ''}${map[i]}Y`).join('・')}`, el('small', '', '（参考・未照合）'));
+  l1.append(ref); sub.append(l1);
+  // compared with the green the listed yardage is nearer to while none is chosen
+  const gap = (as.length > 1 ? map.reduce((a, b) => Math.abs(b - q.reg) < Math.abs(a - q.reg) ? b : a) : map[0]) - q.reg;
+  if (!moved && Math.abs(gap) >= GAP) sub.append(el('div', 'warn', `⚠ 地図は公式より${Math.abs(gap)}Y${gap < 0 ? '短い' : '長い'}。現地の表示を優先`));
+  if (S.watch != null && !S.me) sub.append(el('div', 'l3', '現在地を取得中…'));
+  if (q.noFw && modelLook()) sub.append(el('div', 'l3', 'フェアウェイの形はデータがなく、描いていません'));
+  if (!S.prefs.elev) return;
+  const [a, ...b] = await Promise.all([groundAt(q, tee), ...as.map(x => groundAt(q, x[1]))]);
+  if (tok !== rdTok || a == null || b.some(v => v == null)) return;
+  l1.prepend(elevPill(as.map((x, i) => [x[0], b[i] - a])));
+}
 // the label beside the distance: each part (「ティーから」「グリーン」) stays whole when it wraps
 function setLab(s) { const e = $('dLab'); e.textContent = ''; String(s).split(/(?<=から|まで)/).forEach(p => e.append(el('span', 'nw', p))); }
 let rdTok = 0;
 async function readout(quick) {  // quick: distances only (while dragging a mark)
-  const tok = ++rdTok, h = hole(), pin = pinLL(), sub = $('dSub');
-  sub.textContent = '';
+  const tok = ++rdTok, h = hole(), pin = pinLL(), sub = $('dSub'), q = inSetup() ? null : presetHole(h);
+  sub.textContent = ''; $('dNum').classList.remove('two'); $('dNum').closest('.dist').classList.remove('duo'); document.querySelector('.hud .unit').hidden = false;
+  $('hYd').hidden = !q || (!S.tap && !onPlay()); if (q) $('hYdV').textContent = q.reg;  // the listed yardage moves up here while the big number is something else
   document.querySelector('.hud').classList.toggle('unreg', !inSetup() && !registered(h));  // no "Y" after the dash
   if (inSetup()) {  // registering: the hole's length as placed
     $('dNum').textContent = registered(h) ? Math.round(yards(h.tee, h.green)) : '—'; setLab('ティーからグリーン');
@@ -164,6 +216,12 @@ async function readout(quick) {  // quick: distances only (while dragging a mark
     }
     return;
   }
+  if (q && !onPlay()) {
+    await readoutListed(q, tok, sub);
+    if (tok === rdTok && S.me) { const p = playNo(), l = el('div', 'l3'), back = el('button', 'subgo', `${p}番に戻る`), here = el('button', 'subgo', 'ここをプレー中に');
+      back.onclick = () => goHole(p); here.onclick = () => setPlay(N); l.append(`プレー中 ${p}番`, back, here); sub.append(l); }
+    return;
+  }
   if (!S.me) {
     $('dNum').textContent = Math.round(yards(roundTee(), pin)); setLab(`ティーから${target()}`);
     sub.textContent = S.watch ? '現在地を取得中…' : 'GPSをオンにすると現在地からの距離が出ます'; return;
@@ -173,6 +231,16 @@ async function readout(quick) {  // quick: distances only (while dragging a mark
     back.onclick = () => goHole(p); here.onclick = () => setPlay(N);
     $('dNum').textContent = Math.round(yards(roundTee(), pin)); setLab(`ティーから${target()}`);
     sub.append(`プレー中 ${p}番`, back, here); return;
+  }
+  if (undecided()) {  // both greens, side by side, until today's is chosen
+    const g = twoGreens(), n = $('dNum'); n.textContent = ''; n.classList.add('two'); n.closest('.dist').classList.add('duo'); document.querySelector('.hud .unit').hidden = true;
+    [['L', g.L], ['R', g.R]].forEach(([s, x]) => n.append(el('small', '', SIDE_NAME[s]), `${Math.round(yards(S.me.ll, x.ll))}`)); setLab('Y');
+    if (S.me.src === 'sim') sub.textContent = 'テスト位置';
+    if (!S.prefs.elev) return;
+    const [a, b, c] = await Promise.all([elevAt(S.me.ll), groundAt(g.q, g.L.ll), groundAt(g.q, g.R.ll)]);
+    if (tok !== rdTok || a == null || b == null || c == null) return;
+    sub.textContent = ''; sub.append(elevPill([['L', b - a], ['R', c - a]])); if (S.me.src === 'sim') sub.append('テスト位置');
+    return;
   }
   const y = yards(S.me.ll, pin);
   $('dNum').textContent = Math.round(y); setLab(`${target()}まで`);

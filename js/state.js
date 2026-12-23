@@ -98,7 +98,7 @@ function loadJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 const S = {
   course: loadCourse(),
-  round: loadJSON('golf3d.round') || { pins: {} },  // { pins: { 1..18: [lng, lat] }, tees: { 1..18: [lng, lat] }, front, back } (nine ids)
+  round: loadJSON('golf3d.round') || { pins: {} },  // { pins: { 1..18: [lng, lat] }, tees: { 1..18: [lng, lat] }, side: { 1..18: 'L'|'R' }, front, back } (nine ids)
   su: null,  // guide in progress: { nine: id, n: 1..9, step: 'green'|'tee', only } (only: opened for one hole from the list)
   draft: null,  // course registration in progress (see DRAFT_KEY)
   prefs: Object.assign({ elev: true, rings: true, ringsAlpha: 50, device: null, devAdj: 0, gps: false, n: 1, setupMin: matchMedia('(max-width:700px)').matches }, loadJSON('golf3d.prefs') || {}),
@@ -116,6 +116,7 @@ function fixRound() {
   if (!ids.includes(S.round.back)) S.round.back = ids.find(i => i !== S.round.front) || ids[0];
   if (!S.round.pins) S.round.pins = {};
   if (!S.round.tees) S.round.tees = {};  // rounds saved before tees could be moved
+  if (!S.round.side) S.round.side = {};  // rounds saved before two-green holes (js/presets.js twoGreens)
 }
 fixRound();
 const localNines = () => [nineOf(S.round.front), nineOf(S.round.back)];  // this phone's own course
@@ -133,9 +134,10 @@ const draftNine = id => S.draft.course.nines.find(x => x.id === id) || S.draft.c
 const inSetup = () => !!S.su && !!S.draft && !$('setup').hidden;
 const hole = () => inSetup() ? draftNine(S.su.nine).holes[S.su.n - 1] : playHoles()[N - 1];
 // a pin you placed yourself, else the one the organizer handed out, else the green's centre
-const pinLL = () => (!inSetup() && (S.round.pins[N] || compPin(N))) || hole().green;
+const pinLL = () => (!inSetup() && (S.round.pins[N] || compPin(N) || sideLL(N))) || hole().green;  // sideLL: of two greens, the one chosen today (js/presets.js)
+const greenLL = () => (!inSetup() && sideLL(N)) || hole().green;  // the green in use: its centre
 const hasPin = () => !inSetup() && !!(S.round.pins[N] || compPin(N));  // otherwise distances go to the green's centre
-const target = () => hasPin() ? 'ピン' : 'グリーン';  // what the distances are measured to (the green's centre without a pin), for labels
+const target = () => { if (hasPin()) return 'ピン'; const g = twoGreens(); return !g ? 'グリーン' : g.side ? `${g.side === 'L' ? '左' : '右'}グリーン` : `${g.q.base === 'L' ? '左' : '右'}グリーン（仮）`; };  // what the distances are measured to (the green's centre without a pin), for labels
 // today's tee: one you moved for this round (this phone only), else the registered one
 const roundTee = () => (!inSetup() && S.round.tees[N]) || hole().tee;
 const holeNo = () => inSetup() ? S.su.n : N;  // the number shown in the panel
