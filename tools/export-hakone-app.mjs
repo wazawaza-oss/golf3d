@@ -1,6 +1,6 @@
 /* golf3d — made by hand, run by hand: copies what the app needs out of the 3D project (https://github.com/wazawaza-oss/hakone3d)
      node tools/export-hakone-app.mjs <folder of the 3D project, with its node_modules>
-   writes  art/hakone-en/model/*  (meshes, trees, green outlines), js/vendor/three-app.min.js, js/presets.js.
+   writes  art/hakone-en/model/*  (meshes, trees, green outlines; needs the 3D project's build/trees.json, so run its build.sh first), js/vendor/three-app.min.js, js/presets.js.
    After running it: bump `ver` of hakone-en in js/art.js (phones keep the old files by address) and VERSION in sw.js. */
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const src = path.resolve(process.argv[2] || '../hakone3d'), out = path.resolve(import.meta.dirname, '..');
@@ -30,13 +30,18 @@ for (let n = 1; n <= 18; n++) {
   const h = C.holes[n], t = h.tees.find(x => TEE[n] ? x.osm === TEE[n] : x.ref), gs = h.greens.map(g => {
     const line = [t.p.slice(0, 2), ...h.line.slice(1, -1), g.p.slice(0, 2)];
     outlines.push({ type: 'Feature', properties: { n }, geometry: { type: 'LineString', coordinates: g.outline.map(ll) } });
-    return { id: g.id, ll: g.ll, z: +g.p[2].toFixed(1), bend: Math.max(0, Math.round((len(line) - len([line[0], line.at(-1)])) / Y)) };
+    return { id: g.id, ll: g.ll, z: +g.p[2].toFixed(1), r: Math.ceil(Math.max(...g.outline.map(q => Math.hypot(q[0] - g.p[0], q[1] - g.p[1])))), bend: Math.max(0, Math.round((len(line) - len([line[0], line.at(-1)])) / Y)) };
   });
   holes.push({ no: n, par: h.par, hdcp: h.official.hdcp || HDCP_IN[n - 10], reg: h.official.yd, pri: PRINCE[n - 1], tee: t.ll, tz: +t.p[2].toFixed(1), base: BASE[n] || 'S', greens: gs, noFw: h.missing.includes('fairway'),
     cut: { line: h.focus.line.map(p => p.map(v => +v.toFixed(1))), r: h.focus.r } });
 }
 const sum = k => holes.reduce((s, h) => s + h[k], 0);
 if (sum('reg') !== 5518 || sum('pri') !== 4311 || sum('par') !== 71) throw new Error(`totals: ${sum('reg')} ${sum('pri')} ${sum('par')}`);
+// the same trees for the designs without the course's own 3D trees (航空写真 / 使わない, js/scene.js): those near a hole, as [east, north, height × 10, kind] in 0.1 m
+const segD = (x, y, l) => Math.min(...l.slice(1).map((b, i) => { const a = l[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); }));
+const T = JSON.parse(fs.readFileSync(`${src}/build/trees.json`)).filter(t => Object.values(C.holes).some(h => segD(t[0], t[1], h.line) < 110));
+fs.writeFileSync(`${dst}/trees.bin`, Buffer.from(Int16Array.from(T.flatMap(t => [t[0] * 10, t[1] * 10, t[3] * 10, t[5]].map(Math.round))).buffer));
+console.log('trees near the holes', T.length);
 fs.writeFileSync(`${dst}/greens.json`, JSON.stringify({ type: 'FeatureCollection', features: outlines }));
 const head = fs.readFileSync(`${out}/tools/presets.head.js`, 'utf8');
 fs.writeFileSync(`${out}/js/presets.js`, head.replace('/*HOLES*/', '\n' + holes.map(h => '    ' + JSON.stringify(h).replace(/"(\w+)":/g, '$1:').replace(/"/g, "'")).join(',\n') + '\n  '));

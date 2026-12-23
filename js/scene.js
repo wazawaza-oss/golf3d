@@ -155,6 +155,16 @@ async function treesBuild() {
   const tok = ++treeTok, key = roundKey, R = round; treeBusy = true;
   const out = [], z = TREE_Z, soft = FADE_W / mpp(z, R.lat);
   const holes = playHoles().map((h, i) => h.tee && h.green ? { n: i + 1, caps: holeCaps(h.tee, h.green) } : null).filter(Boolean);
+  const course = artCourse();
+  if (course && course.model) {  // a course that comes with its own, checked trees: those, not guesses from the photo
+    const got = await modelTreeSpots(course); if (tok !== treeTok) return;
+    const hcs = holes.map(o => ({ n: o.n, cs: capPx(o.caps, R.lat, z, 0, 0) })), cs = capPx(R.caps, R.lat, z, 0, 0);
+    got.forEach(([ll, r, rot, h, ci]) => {
+      const px = lng2x(ll[0], z) * 256, py = lat2y(ll[1], z) * 256; if (nearest(px, py, cs) > soft) return;
+      out.push([ll, r, rot, h, ci, ',' + hcs.filter(o => nearest(px, py, o.cs) < soft * .5).map(o => o.n).join(',') + ',']);
+    });
+    treeBusy = false; treeKey = key; treeSpots = out; treesMake(); return;
+  }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   R.caps.forEach(c => {
     const pad = (c.r + FADE_W) / mpp(z, R.lat) / 256;
