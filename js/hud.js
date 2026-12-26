@@ -155,7 +155,7 @@ const fmtElev = (d, y) => {
   return [span, `実質${Math.round(y + d / YD)}Y`];  // the pill already separates the two
 };
 /* a hole whose listed yardage is known (js/presets.js): the listed yardage is the big number; what the map measures is
-   small, grey and marked 参考・未照合, on one line with the rise or drop */
+   small and grey after the word 地図, on one line with the rise or drop */
 const SIDE_NAME = { L: '左', R: '右' };
 const signM = d => Math.abs(d) < .5 ? '±0m' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(0)}m`;
 const upDown = d => Math.abs(d) < .5 ? '高低差なし' : d > 0 ? '打ち上げ' : '打ち下ろし';
@@ -171,9 +171,9 @@ const aims = q => { const g = twoGreens(); return g && !g.side ? [['L', g.L.ll, 
 const noFwTold = new Set();
 async function readoutListed(q, tok, sub) {
   const tee = roundTee(), moved = !!S.round.tees[N], as = aims(q), map = as.map(([, ll, bend]) => Math.round(yards(tee, ll)) + bend);
-  $('dNum').textContent = q.reg; setLab('公式'); $('dLab').append(el('span', 'nw tn', PRESETS[0].teeName));
+  $('dNum').textContent = q.reg; setLab('');  // no words beside it (the user had 公式 レギュラー removed 2026-12-26)
   const l1 = el('div', 'l1'), ref = el('span', 'ref');
-  ref.append(`${moved ? '今日のティーから' : '地図'} ${as.map(([s], i) => `${as.length > 1 ? SIDE_NAME[s] : ''}${map[i]}Y`).join('・')}`, el('small', '', '参考・未照合'));
+  ref.append(`${moved ? '今日のティーから' : '地図'} ${as.map(([s], i) => `${as.length > 1 ? SIDE_NAME[s] : ''}${map[i]}Y`).join('・')}`);
   l1.append(ref); sub.append(l1);
   if (q.noFw && modelLook() && !noFwTold.has(q.no) && $('menu').hidden) { noFwTold.add(q.no); toast(`${q.no}番はフェアウェイの形のデータがなく、描いていません`); }  // once per hole
   if (!S.prefs.elev) return;
