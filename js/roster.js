@@ -37,14 +37,33 @@ function compMoveTeam(pid, team) {
 }
 // one key per role: the players share a 6-digit password, and the organizer's link (22 letters) hands that role to
 // another phone. A competition made before 2026-12 also keeps its old 22-letter players' key (joined phones need it).
+const inviteNew = {};  // a key made but not confirmed yet: trying again sends the same one, never a second password
 async function ensureInvite(role) {
-  const fits = k => role === 'player' ? /^[0-9]{6}$/.test(k) : /^[A-Za-z0-9]{22}$/.test(k);
-  const hit = Object.entries(comp.invites || {}).find(([k, v]) => v.role === role && fits(k));
-  if (hit) return hit[0];
-  const key = role === 'player' ? pin6() : rid(22), v = { role, t: Date.now() };
-  const f = await withTimeout(fb(), 15000); await withTimeout(f.D.set(f.D.ref(f.db, cp('invites/' + key)), v), 15000);
-  (comp.invites = comp.invites || {})[key] = v; saveComp();
-  return key;
+  const fits = k => role === 'player' ? /^[0-9]{6}$/.test(k) : /^[A-Za-z0-9]{22}$/.test(k), cid = comp.cid;
+  const find = all => (Object.entries(all || {}).find(([k, v]) => v.role === role && fits(k)) || [])[0];
+  const hit = find(comp.invites); if (hit) return hit;
+  return fbDo(async f => {
+    const all = (await f.D.get(f.D.ref(f.db, `comps/${cid}/invites`))).val() || {}, id = cid + role;
+    let key = find(all);
+    if (!key) {
+      key = inviteNew[id] = inviteNew[id] || (role === 'player' ? pin6() : rid(22)); all[key] = { role, t: Date.now() };
+      await f.D.set(f.D.ref(f.db, `comps/${cid}/invites/${key}`), all[key]);
+    }
+    if (comp && comp.cid === cid) { comp.invites = all; saveComp(); }
+    return key;
+  });
+}
+// why the organizer's request failed. Not every failure is the signal: net · end (past its date) · gone (deleted from the
+// server) · lost (the server does not know this phone as the organizer: its anonymous sign-in was made anew) · rule
+async function compWhy(e) {
+  if (!denied(e)) return 'net';
+  if (compEnded()) return 'end';
+  try {
+    const cid = comp.cid, f = await withTimeout(fb(), 15000), read = p => withTimeout(f.D.get(f.D.ref(f.db, p)), 10000).then(s => s.val());
+    if (await read(`expiry/${cid}`) == null) return 'gone';
+    const m = await read(`comps/${cid}/members/${f.uid}`);
+    return m && m.role === 'org' ? 'rule' : 'lost';
+  } catch (x) { return denied(x) ? 'rule' : 'net'; }
 }
 // openExternalBrowser=1: LINE opens the link straight in Safari / Chrome instead of its own browser, whose storage is
 // separate (a name chosen inside LINE was not there when the same person later opened the app in the browser)
