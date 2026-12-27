@@ -30,7 +30,6 @@ const FB_CONFIG = {
   projectId: 'golfscoreapp-f2d31',
   appId: '1:513780302035:web:155d3e482323ebebf2d426'
 };
-const FB_SDK = 'https://www.gstatic.com/firebasejs/12.4.0/';
 const COMP_DAYS = 7, COMP_AFTER = 3, COMP_MAX = 100;  // days (COMP_MAX: the database rules allow up to 100 days after it is made)
 // a competition stays open a week after it is made, or until 3 days after its date when that is later; after that
 // it is only for looking, and any app may delete it
@@ -52,14 +51,30 @@ let fbP = null;
 // the home-screen app opens at the address it was added from every time, so an organizer's link there counts once
 // (js/roster.js); leaving the competition in that app is not undone at the next launch
 const linkUsed = () => { const a = loadJSON('golf3d.linkUsed'); return Array.isArray(a) ? a : []; };
+// the SDK is one file of the app's own (tools/export-firebase.mjs), stored by the service worker. iPhone Safari may keep a
+// failed import until the page is reloaded, so after a failure it is asked for under another address
+let fbMod = null, fbTry = 0;
+const fbLoad = () => fbMod || (fbMod = import(`./vendor/firebase-app.min.js${fbTry ? `?r=${fbTry}` : ''}`).catch(e => { fbMod = null; fbTry++; throw e; }));
 function fb() {
   return fbP || (fbP = (async () => {
-    const [A, Au, D] = await Promise.all(['app', 'auth', 'database'].map(m => import(`${FB_SDK}firebase-${m}.js`)));
-    const app = A.initializeApp(FB_CONFIG), auth = Au.getAuth(app);
+    const D = await fbLoad(), app = D.initializeApp(FB_CONFIG);
+    // initializeAuth, not getAuth: on iPhone getAuth first waits for apis.google.com (pop-up sign-in, never used here).
+    // The places where the sign-in is kept are getAuth's own, so everyone stays the same user
+    const auth = D.initializeAuth(app, { persistence: [D.indexedDBLocalPersistence, D.browserLocalPersistence, D.browserSessionPersistence] });
     await auth.authStateReady();  // anonymous sign-in is kept on the phone, so the same uid comes back
-    if (!auth.currentUser) await Au.signInAnonymously(auth);
+    if (!auth.currentUser) await D.signInAnonymously(auth);
     return { D, db: D.getDatabase(app), uid: auth.currentUser.uid };
   })().catch(e => { fbP = null; throw e; }));
+}
+// one request that must get through: after the phone was asleep the old connection can be dead without saying so, so when
+// there is no answer the connection is made anew and it is tried once more
+async function fbDo(job) {
+  const f = await withTimeout(fb(), 20000);
+  try { return await withTimeout(job(f), 8000); } catch (e) {
+    if (denied(e)) throw e;
+    f.D.goOffline(f.db); f.D.goOnline(f.db);
+    return withTimeout(job(f), 15000);
+  }
 }
 const denied = e => /permission/i.test(String(e && (e.code || e.message)));
 

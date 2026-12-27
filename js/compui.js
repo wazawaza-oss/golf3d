@@ -183,7 +183,8 @@ $('cpAgain').onclick = () => {
     toast('作成中…');
     try {
       await compCreate((m.name || 'コンペ').slice(0, 40), date, { roster: old.roster, leads: old.leads, course: old.course });
-      renderMenu(); renderComp(); toast('作り直しました。「参加者に知らせる」から新しいパスワードを伝えてください');
+      renderMenu(); renderComp(); if (!$('mLinks').hidden) renderLinks();
+      toast('作り直しました。「参加者に知らせる」から新しいパスワードを伝えてください');
     } catch (e) { toast(offlineMsg); }
   }, { go: true });
 };
@@ -260,6 +261,13 @@ $('rosterAdd').onclick = () => { rosterExtra.add(Math.max(0, ...rosterTeams()) +
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
 let qrP = null;
 const loadQr = () => qrP || (qrP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = QR_LIB; s.onload = ok; s.onerror = () => { qrP = null; no(); }; document.head.appendChild(s); }));
+const LINK_WHY = {  // js/roster.js compWhy
+  net: 'サーバーにつながりませんでした。少し待ってから、もう一度読み込んでください',
+  end: 'このコンペは期限を過ぎているため、パスワードを出せません。電波の問題ではありません',
+  gone: 'このコンペは、サーバーに残っていません（期限を過ぎて片付けられたときなど）。電波の問題ではありません',
+  lost: 'このスマホが主催者だという記録が、サーバーと合わなくなっています。電波の問題ではありません。主催者用リンクがあれば、それを開くと戻れます。なければ作り直してください（一覧に同じ名前が2つ出たら、新しいパスワードで入れる方が正しいコンペです）',
+  rule: 'サーバーの設定（ルール）で断られました。電波の問題ではありません'
+};
 function renderLinks() {
   const box = $('linkList'); box.textContent = '';
   // players: the app link + the 6-digit password (they choose the competition in the app and type it)
@@ -267,23 +275,36 @@ function renderLinks() {
   const g = el('div', 'grp'), prow = el('div', 'mrow'), pv = el('span', 'mval pinv', '…');
   prow.append(el('span', 'mtx', 'パスワード'), pv);
   const brow = el('div', 'mrow lbtns');
-  const pinP = ensureInvite('player').then(k => { pv.textContent = k; return k; }, e => { pv.textContent = '読み込めません'; throw e; });
-  pinP.catch(() => {});
+  // no password, nothing to send: the buttons wait for it, and a failure says what is wrong and what to press
+  const bad = el('p', 'lnote err'), fix = el('button', 'mrow center'); let pin = null;
+  const load = async () => {
+    pin = null; pv.textContent = '…'; bad.hidden = fix.hidden = true; ready();
+    let why = compEnded() ? 'end' : '';
+    if (!why) try { pin = await ensureInvite('player'); } catch (e) { why = await compWhy(e); }
+    if (!pv.isConnected) return;  // left or drawn again meanwhile
+    pv.textContent = pin || '出せません'; ready();
+    if (pin) return;
+    const again = ['end', 'gone', 'lost'].includes(why);
+    bad.textContent = `${LINK_WHY[why]}（記号：${why}）`; bad.hidden = fix.hidden = false;
+    fix.textContent = again ? '同じ名簿でコンペを作り直す' : 'もう一度読み込む'; fix.onclick = again ? () => $('cpAgain').click() : load;
+  };
+  const ready = () => brow.querySelectorAll('button').forEach(b => b.disabled = !pin);
   const msg = pin => `${comp.meta.name}（${(comp.meta.date || '').replace(/-/g, '/')}）\nパスワード：${pin}\n\n${appLink()}\n\nリンクを開く →「ホーム画面に追加」→ ホーム画面のアイコンから開く → コンペを選んでパスワードを入れる → 自分の名前を選ぶ`;
-  const mk = (txt, fn) => { const b = el('button', '', txt); b.onclick = async () => { let pin; try { pin = await pinP; } catch (e) { toast(offlineMsg); return; } fn(pin); }; return b; };
+  const mk = (txt, fn) => { const b = el('button', '', txt); b.onclick = () => pin && fn(pin); return b; };
   brow.append(
     mk('LINEで送る', async pin => { try { if (navigator.share) { await navigator.share({ text: msg(pin) }); return; } } catch (e) { if (e.name === 'AbortError') return; } copyText(msg(pin), '案内文をコピーしました'); }),
     mk('コピー', pin => copyText(msg(pin), '案内文をコピーしました')),
     mk('QRコード', pin => showQr(`アプリのリンク（パスワード ${pin}）`, appLink())));
-  g.append(prow, brow, el('p', 'lnote', '参加者全員に、アプリのリンクとこのパスワードを送ります。参加者はアプリでこのコンペを選び（コンペの日とその前日だけ一覧に出ます）、パスワードを入れて、名簿から自分の名前を選びます'));
+  g.append(prow, bad, fix, brow, el('p', 'lnote', '参加者全員に、アプリのリンクとこのパスワードを送ります。参加者はアプリでこのコンペを選び（コンペの日とその前日だけ一覧に出ます）、パスワードを入れて、名簿から自分の名前を選びます'));
   box.appendChild(g);
+  load();
   // the organizer's link: hands that role to another phone
   const t = el('div', 'grp-t lorg', '主催者を交代する・手伝ってもらう');
   t.prepend(el('span', 'danger-tag', '注意'));
   box.appendChild(t);
   const og = el('div', 'grp lorg'), row = el('div', 'mrow lbtns');
   const mo = (txt, fn) => { const b = el('button', '', txt); b.onclick = () => ask('主催者用リンクを出しますか？', '渡した相手が主催者になります（名簿・コース・全員のスコアを変えられます）。参加者に知らせるのは上のリンクとパスワードです', '主催者用を出す', async () => {
-    let url; try { url = linkFor(await ensureInvite('org'), 'org'); } catch (e) { toast(offlineMsg); return; } fn(url);
+    let url; try { url = linkFor(await ensureInvite('org'), 'org'); } catch (e) { toast(LINK_WHY[await compWhy(e)], 5000); return; } fn(url);
   }); return b; };
   row.append(
     mo('LINEで送る', async url => { try { if (navigator.share) { await navigator.share({ title: comp.meta.name, text: `${comp.meta.name}（主催者用リンク）`, url }); return; } } catch (e) { if (e.name === 'AbortError') return; } copyText(url); }),
